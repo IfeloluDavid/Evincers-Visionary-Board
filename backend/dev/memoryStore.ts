@@ -1,10 +1,12 @@
 import type { Store } from '../src/store.js';
-import type { Gratitude, Profile, Step, Vision } from '../src/types.js';
+import type { GrantApplication, GrantReview, Gratitude, Profile, Step, Vision } from '../src/types.js';
 
 export function createMemoryStore(): Store {
   const visions = new Map<string, Vision>(); // `${userId}|${id}`
   const steps = new Map<string, Step>(); // `${userId}|${visionId}|${id}`
   const profiles = new Map<string, Profile>();
+  const grants = new Map<string, GrantApplication>();
+  const grantReviews = new Map<string, GrantReview>(); // `${applicantId}|${reviewerId}`
   const gratitude = new Map<string, Gratitude>(); // `${userId}|${id}`
 
   return {
@@ -53,6 +55,23 @@ export function createMemoryStore(): Store {
     },
     async deleteGratitude(userId, id) {
       gratitude.delete(`${userId}|${id}`);
+    },
+    async getGrant(userId) {
+      return grants.get(userId) ?? null;
+    },
+    async putGrant(a) {
+      grants.set(a.userId, structuredClone(a));
+    },
+    async listSubmittedGrants() {
+      return [...grants.values()]
+        .filter((g) => g.status !== 'draft')
+        .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''));
+    },
+    async listGrantReviews(applicantId) {
+      return [...grantReviews.values()].filter((r) => r.applicantId === applicantId);
+    },
+    async putGrantReview(r) {
+      grantReviews.set(`${r.applicantId}|${r.reviewerId}`, structuredClone(r));
     },
     async listShared(limit) {
       return [...visions.values()]

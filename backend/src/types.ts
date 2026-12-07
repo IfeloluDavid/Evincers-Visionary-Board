@@ -85,3 +85,69 @@ export interface Gratitude {
   text: string;
   createdAt: string;
 }
+
+// ------------------------------------------------------------------ business grant
+
+export const GRANT_STATUSES = ['draft', 'submitted', 'shortlisted', 'selected', 'declined'] as const;
+export type GrantStatus = (typeof GRANT_STATUSES)[number];
+
+/** The five things reviewers score (0-10 each), taken from the finance panel's criteria. */
+export const GRANT_CRITERIA = ['capacity', 'progress', 'expansion', 'customers', 'references'] as const;
+export type GrantCriterion = (typeof GRANT_CRITERIA)[number];
+
+export interface GrantReference {
+  name: string;
+  contact: string;
+  relationship: string;
+}
+
+export interface GrantFile {
+  key: string;
+  name: string;
+  size: number;
+  kind: 'proposal' | 'records';
+}
+
+export interface GrantApplication {
+  userId: string;
+  applicantName: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  sector: string;
+  location: string;
+  description: string;
+  /** Must have been trading, not just starting. */
+  yearsInBusiness: number | null;
+  customerCount: number | null;
+  customerNotes: string;
+  /** Applicant's own rating of how customers see the business, 1-5. */
+  selfRating: number | null;
+  teamSize: number | null;
+  monthlyRevenue: string;
+  /** "Display your capacity". */
+  capacity: string;
+  /** Progress in the current business. */
+  progress: string;
+  /** Expansion plans. */
+  expansion: string;
+  amountRequested: number | null;
+  fundUse: string;
+  references: GrantReference[];
+  videoUrl: string;
+  files: GrantFile[];
+  confirmed: boolean;
+  status: GrantStatus;
+  createdAt: string;
+  updatedAt: string;
+  submittedAt: string | null;
+}
+
+export interface GrantReview {
+  applicantId: string;
+  reviewerId: string;
+  reviewerEmail: string;
+  scores: Record<GrantCriterion, number>;
+  notes: string;
+  updatedAt: string;
+}

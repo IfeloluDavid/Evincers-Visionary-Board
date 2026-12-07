@@ -65,3 +65,12 @@ export function greeting(now = new Date()): string {
   const h = now.getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
+
+/** The dinner and awards night. Grants are announced and awards presented on this day. */
+export const EVENT = { name: 'Dinner & Awards Night', date: '2026-12-20' } as const;
+
+export const money = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString());
+
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}

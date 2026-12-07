@@ -48,6 +48,16 @@ data "aws_iam_policy_document" "api_data" {
       "${aws_dynamodb_table.main.arn}/index/*",
     ]
   }
+
+  # Grant documents: the API signs short-lived upload forms and download links, and checks a file arrived.
+  statement {
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["${aws_s3_bucket.uploads.arn}/grants/*"]
+  }
+  statement {
+    actions   = ["s3:ListBucket"] # lets "does this file exist?" answer 404 instead of 403
+    resources = [aws_s3_bucket.uploads.arn]
+  }
 }
 
 resource "aws_iam_role_policy" "api_data" {
@@ -72,6 +82,10 @@ resource "aws_lambda_function" "api" {
     variables = {
       TABLE_NAME        = aws_dynamodb_table.main.name
       REMINDERS_ENABLED = var.reminder_from_email != "" ? "true" : "false"
+      UPLOADS_BUCKET    = aws_s3_bucket.uploads.id
+      ADMIN_EMAILS      = var.admin_emails
+      GRANT_OPENS       = var.grant_opens
+      GRANT_CLOSES      = var.grant_closes
     }
   }
 
@@ -99,6 +113,14 @@ locals {
     "GET /gratitude",
     "POST /gratitude",
     "DELETE /gratitude/{id}",
+    "GET /grants/config",
+    "GET /grants/mine",
+    "PUT /grants/mine",
+    "POST /grants/uploads",
+    "GET /admin/grants",
+    "GET /admin/grants/{userId}",
+    "PUT /admin/grants/{userId}/review",
+    "PATCH /admin/grants/{userId}",
   ]
 }
 
@@ -108,7 +130,7 @@ resource "aws_apigatewayv2_api" "http" {
 
   cors_configuration {
     allow_origins = local.cors_origins
-    allow_methods = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
+    allow_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
     allow_headers = ["authorization", "content-type"]
     max_age       = 3600
   }

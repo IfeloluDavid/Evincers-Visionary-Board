@@ -1,28 +1,23 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
-import { randomBytes } from 'node:crypto';
-import type { Store } from './store.js';
-import { computeJourney } from './journey.js';
-import { LIMITS, type Gratitude, type PublicVision, type Step, type Vision } from './types.js';
 import { ApiError, parseGratitude, parseProfile, parseStep, parseVision } from './validate.js';
+import { newId, now, ok, settingsFromEnv, type Ctx, type Handler, type Settings } from './core.js';
+import type { Files } from './files.js';
+import {
+  adminGetGrant,
+  adminListGrants,
+  adminReviewGrant,
+  adminSetGrantStatus,
+  createGrantUpload,
+  getMyGrant,
+  grantConfig,
+  saveMyGrant,
+} from './grants.js';
+import { computeJourney } from './journey.js';
+import type { Store } from './store.js';
+import { LIMITS, type Gratitude, type PublicVision, type Step, type Vision } from './types.js';
 import { verseForDay } from './verses.js';
 
-interface Ctx {
-  store: Store;
-  userId: string;
-  email: string;
-  ownerName: string;
-  /** Whether the reminder emailer has been deployed (set by Terraform). */
-  remindersConfigured: boolean;
-  params: Record<string, string>;
-  body: () => unknown;
-}
-
-type Handler = (ctx: Ctx) => Promise<{ status: number; body?: unknown }>;
-
-/** Time-sortable id: base36 millis (zero-padded) + 8 random hex chars. */
-export const newId = () => Date.now().toString(36).padStart(9, '0') + randomBytes(4).toString('hex');
-const now = () => new Date().toISOString();
-const ok = (body: unknown, status = 200) => ({ status, body });
+export { newId };
 
 async function requireVision(ctx: Ctx): Promise<Vision> {
   const vision = await ctx.store.getVision(ctx.userId, ctx.params.id!);
@@ -194,7 +189,8 @@ const me: Handler = async (ctx) => {
     name: ctx.ownerName,
     email: ctx.email,
     reminders: profile?.reminders ?? 'weekly',
-    remindersConfigured: ctx.remindersConfigured,
+    remindersConfigured: ctx.settings.remindersConfigured,
+    isAdmin: ctx.isAdmin,
     verse: verseForDay(new Date()),
   });
 };
@@ -269,6 +265,14 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/gratitude', listGratitude],
   ['POST', '/gratitude', createGratitude],
   ['DELETE', '/gratitude/:id', deleteGratitude],
+  ['GET', '/grants/config', grantConfig],
+  ['GET', '/grants/mine', getMyGrant],
+  ['PUT', '/grants/mine', saveMyGrant],
+  ['POST', '/grants/uploads', createGrantUpload],
+  ['GET', '/admin/grants', adminListGrants],
+  ['GET', '/admin/grants/:userId', adminGetGrant],
+  ['PUT', '/admin/grants/:userId/review', adminReviewGrant],
+  ['PATCH', '/admin/grants/:userId', adminSetGrantStatus],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {
@@ -289,9 +293,27 @@ const json = (status: number, body?: unknown): APIGatewayProxyStructuredResultV2
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
+const noFiles: Files = {
+  async createUpload() {
+    throw new ApiError(503, 'File uploads are not configured');
+  },
+  async createDownload() {
+    throw new ApiError(503, 'File uploads are not configured');
+  },
+  async exists() {
+    return false;
+  },
+};
+
+export interface Deps {
+  files?: Files;
+  settings?: Settings;
+}
+
 export async function handle(
   event: APIGatewayProxyEventV2,
   store: Store,
+  deps: Deps = {},
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
     // The JWT authorizer has already verified the token; we only read its claims.
@@ -300,6 +322,9 @@ export async function handle(
     const userId = typeof claims?.sub === 'string' ? claims.sub : undefined;
     if (!userId) throw new ApiError(401, 'Unauthorized');
     const email = typeof claims?.email === 'string' ? claims.email : '';
+    const settings = deps.settings ?? settingsFromEnv();
+    // Admin = a verified email address on the ADMIN_EMAILS list (set in Terraform).
+    const isAdmin = String(claims?.email_verified) === 'true' && settings.adminEmails.includes(email.toLowerCase());
     const ownerName = String(claims?.name ?? claims?.email ?? 'Church member').split('@')[0]!.slice(0, 60);
 
     const method = event.requestContext.http.method;
@@ -311,10 +336,12 @@ export async function handle(
       if (!params) continue;
       const result = await handler({
         store,
+        files: deps.files ?? noFiles,
+        settings,
         userId,
         email,
         ownerName,
-        remindersConfigured: process.env.REMINDERS_ENABLED === 'true',
+        isAdmin,
         params,
         body: () => {
           if (!event.body) throw new ApiError(400, 'Request body is required');

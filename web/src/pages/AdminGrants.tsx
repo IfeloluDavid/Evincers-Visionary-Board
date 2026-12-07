@@ -1,0 +1,310 @@
+import { Download, ExternalLink, FileText } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api';
+import { useJourney } from '../JourneyContext';
+import { formatDateTime, money } from '../lib';
+import { useToast } from '../Toast';
+import { GRANT_CRITERIA, type AdminGrantDetail, type AdminGrantRow, type GrantCriterion, type GrantStatus } from '../types';
+
+const STATUS_LABEL: Record<GrantStatus, string> = {
+  draft: 'Draft',
+  submitted: 'To review',
+  shortlisted: 'Shortlisted',
+  selected: 'Selected',
+  declined: 'Declined',
+};
+const FILTERS: (GrantStatus | 'all')[] = ['all', 'submitted', 'shortlisted', 'selected', 'declined'];
+
+const CRITERION_LABEL: Record<GrantCriterion, { title: string; hint: string }> = {
+  capacity: { title: 'Capacity', hint: 'What the business can deliver today' },
+  progress: { title: 'Progress', hint: 'Growth in the current business' },
+  expansion: { title: 'Expansion', hint: 'Quality of the plan and use of funds' },
+  customers: { title: 'Customer base', hint: 'Size, loyalty and years trading' },
+  references: { title: 'Customer feedback', hint: 'What references say when contacted' },
+};
+
+function useAdminGate() {
+  const { me } = useJourney();
+  if (!me) return 'loading' as const;
+  return me.isAdmin ? ('ok' as const) : ('denied' as const);
+}
+
+function Denied() {
+  return (
+    <section className="empty">
+      <h2 className="script-h">Administrators only</h2>
+      <p>This area is for the church team reviewing grant applications.</p>
+      <Link to="/events" className="btn">Back</Link>
+    </section>
+  );
+}
+
+const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+function exportCsv(rows: AdminGrantRow[]) {
+  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Self rating (1-5)', 'Amount requested', 'Reviews', 'Average score', 'Status'];
+  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.selfRating, r.amountRequested, r.reviewCount, r.averageScore, STATUS_LABEL[r.status]].map(csvCell).join(','));
+  const blob = new Blob(['﻿' + [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'grant-applications.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ------------------------------------------------------------------------- list
+
+export default function AdminGrants() {
+  const gate = useAdminGate();
+  const [rows, setRows] = useState<AdminGrantRow[] | null>(null);
+  const [max, setMax] = useState(50);
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState<GrantStatus | 'all'>('all');
+  const [sort, setSort] = useState<'score' | 'recent'>('score');
+
+  useEffect(() => {
+    if (gate !== 'ok') return;
+    api.adminGrants().then((r) => { setRows(r.grants); setMax(r.maxScore); }).catch((e: Error) => setError(e.message));
+  }, [gate]);
+
+  const shown = useMemo(() => {
+    const list = (rows ?? []).filter((r) => filter === 'all' || r.status === filter);
+    return [...list].sort((a, b) =>
+      sort === 'score'
+        ? (b.averageScore ?? -1) - (a.averageScore ?? -1) || (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '')
+        : (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''),
+    );
+  }, [rows, filter, sort]);
+
+  if (gate === 'loading') return <p className="muted">Loading…</p>;
+  if (gate === 'denied') return <Denied />;
+
+  const count = (s: GrantStatus) => (rows ?? []).filter((r) => r.status === s).length;
+
+  return (
+    <>
+      <header className="page-head">
+        <h1 className="script-title">Grant <span>Applications</span></h1>
+        <p className="muted">Read, score and shortlist. Applicants cannot see any decision until you announce it.</p>
+      </header>
+
+      {error && <p className="error banner" role="alert">{error}</p>}
+
+      <section className="stat-row" aria-label="Summary">
+        <div className="stat"><strong>{rows?.length ?? '–'}</strong><span>submitted</span></div>
+        <div className="stat"><strong>{rows?.filter((r) => r.reviewCount > 0).length ?? '–'}</strong><span>scored</span></div>
+        <div className="stat"><strong>{rows ? count('shortlisted') : '–'}</strong><span>shortlisted</span></div>
+        <div className="stat"><strong>{rows ? count('selected') : '–'}</strong><span>selected</span></div>
+      </section>
+
+      <div className="filters">
+        <div className="chips" role="group" aria-label="Filter by status">
+          {FILTERS.map((s) => (
+            <button key={s} className={`chip-btn ${filter === s ? 'on' : ''}`} onClick={() => setFilter(s)}>
+              {s === 'all' ? 'All' : STATUS_LABEL[s]}
+            </button>
+          ))}
+        </div>
+        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'score' | 'recent')}>
+          <option value="score">Highest score first</option>
+          <option value="recent">Newest first</option>
+        </select>
+        <button className="btn" disabled={!rows?.length} onClick={() => exportCsv(shown)}><Download size={16} aria-hidden /> Export CSV</button>
+      </div>
+
+      {rows === null && !error ? (
+        <p className="muted">Loading…</p>
+      ) : shown.length === 0 ? (
+        <section className="empty"><p>No applications here yet.</p></section>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Business</th><th>Years</th><th>Customers</th><th>Requested</th><th>Avg score</th><th>Mine</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.userId}>
+                  <td>
+                    <Link to={`/admin/grants/${encodeURIComponent(r.userId)}`}><strong>{r.businessName || '(unnamed)'}</strong></Link>
+                    <small className="muted">{r.applicantName} · {r.sector || 'no sector'}</small>
+                  </td>
+                  <td>{r.yearsInBusiness ?? ''}</td>
+                  <td>{money(r.customerCount)}</td>
+                  <td>{money(r.amountRequested)}</td>
+                  <td>{r.averageScore == null ? <span className="muted">unscored</span> : <><b>{r.averageScore}</b><small className="muted"> / {max} ({r.reviewCount})</small></>}</td>
+                  <td>{r.myScore ?? <span className="muted">–</span>}</td>
+                  <td><span className={`badge st-${r.status}`}>{STATUS_LABEL[r.status]}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ----------------------------------------------------------------------- detail
+
+function Block({ title, children }: { title: string; children: string | null | undefined }) {
+  if (!children) return null;
+  return (
+    <section className="block">
+      <h3>{title}</h3>
+      <p>{children}</p>
+    </section>
+  );
+}
+
+export function AdminGrantDetailPage() {
+  const gate = useAdminGate();
+  const toast = useToast();
+  const { userId = '' } = useParams();
+  const [d, setD] = useState<AdminGrantDetail | null>(null);
+  const [error, setError] = useState('');
+  const [scores, setScores] = useState<Record<GrantCriterion, number>>({ capacity: 5, progress: 5, expansion: 5, customers: 5, references: 5 });
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.adminGrant(userId);
+      setD(r);
+      if (r.myReview) { setScores(r.myReview.scores); setNotes(r.myReview.notes); }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (gate === 'ok') void load();
+  }, [gate, load]);
+
+  if (gate === 'loading') return <p className="muted">Loading…</p>;
+  if (gate === 'denied') return <Denied />;
+  if (error) return <><p className="error banner" role="alert">{error}</p><Link to="/admin/grants" className="btn">Back to the list</Link></>;
+  if (!d) return <p className="muted">Loading…</p>;
+
+  const a = d.application;
+  const total = GRANT_CRITERIA.reduce((n, c) => n + scores[c], 0);
+
+  async function saveReview() {
+    setSaving(true);
+    try {
+      await api.adminReview(userId, scores, notes);
+      toast({ kind: 'info', title: 'Your score is saved' });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setStatus(status: GrantStatus) {
+    try {
+      await api.adminSetStatus(userId, status);
+      toast({ kind: 'info', title: `Marked as ${STATUS_LABEL[status].toLowerCase()}` });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <article className="admin-detail">
+      <Link to="/admin/grants" className="back">← All applications</Link>
+      <header className="page-head">
+        <h1 className="vision-title">{a.businessName || '(unnamed business)'}</h1>
+        <p className="muted">
+          {a.applicantName} · {a.email} · {a.phone} · submitted {a.submittedAt ? formatDateTime(a.submittedAt) : ''}
+        </p>
+      </header>
+
+      <div className="detail-grid">
+        <div className="stack-lg">
+          <section className="facts" aria-label="Key facts">
+            <div><span>Years in business</span><strong>{a.yearsInBusiness}</strong></div>
+            <div><span>Customers</span><strong>{money(a.customerCount)}</strong></div>
+            <div><span>Self rating</span><strong>{a.selfRating} / 5</strong></div>
+            <div><span>Team</span><strong>{a.teamSize ?? '–'}</strong></div>
+            <div><span>Monthly sales</span><strong>{a.monthlyRevenue || '–'}</strong></div>
+            <div><span>Requested</span><strong>{money(a.amountRequested)}</strong></div>
+          </section>
+
+          <Block title={`About the business${a.sector ? ` · ${a.sector}` : ''}${a.location ? ` · ${a.location}` : ''}`}>{a.description}</Block>
+          <Block title="Customers">{a.customerNotes}</Block>
+          <Block title="Capacity">{a.capacity}</Block>
+          <Block title="Progress in the current business">{a.progress}</Block>
+          <Block title="Expansion plans">{a.expansion}</Block>
+          <Block title="Use of funds">{a.fundUse}</Block>
+
+          <section className="block">
+            <h3>Customer references <span className="muted small">(to contact)</span></h3>
+            <ul className="refs">
+              {a.references.map((r, i) => (
+                <li key={i}><strong>{r.name}</strong><span>{r.contact}</span><small className="muted">{r.relationship}</small></li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="block">
+            <h3>Video and documents</h3>
+            <ul className="links">
+              <li><ExternalLink size={16} aria-hidden /> <a href={a.videoUrl} target="_blank" rel="noopener noreferrer">Watch the video</a> <small className="muted">{a.videoUrl}</small></li>
+              {d.files.map((f) => (
+                <li key={f.key}>
+                  <FileText size={16} aria-hidden /> <a href={f.url}>{f.name}</a> <small className="muted">{f.kind === 'proposal' ? 'proposal' : 'bookkeeping'} · {f.size < 1024 ? '<1' : Math.round(f.size / 1024)} KB</small>
+                </li>
+              ))}
+            </ul>
+            <p className="muted tiny">Document links expire after 10 minutes. Refresh the page for new ones.</p>
+          </section>
+        </div>
+
+        <aside className="scorecard" aria-label="Your score">
+          <h2>Your score</h2>
+          {GRANT_CRITERIA.map((c) => (
+            <label key={c} className="slider">
+              <span><strong>{CRITERION_LABEL[c].title}</strong><b>{scores[c]}</b></span>
+              <input type="range" min={0} max={10} step={1} value={scores[c]} onChange={(e) => setScores((s) => ({ ...s, [c]: Number(e.target.value) }))} />
+              <small className="muted">{CRITERION_LABEL[c].hint}</small>
+            </label>
+          ))}
+          <label>
+            <span>Notes <span className="muted">(only reviewers see these)</span></span>
+            <textarea rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </label>
+          <div className="total"><span>Your total</span><b>{total} / {d.maxScore}</b></div>
+          <button className="btn primary" disabled={saving} onClick={() => void saveReview()}>{saving ? 'Saving…' : d.myReview ? 'Update my score' : 'Save my score'}</button>
+
+          {d.reviews.length > 0 && (
+            <div className="others">
+              <h3>Reviewers <span className="muted small">average {d.averageScore} / {d.maxScore}</span></h3>
+              <ul>
+                {d.reviews.map((r) => (
+                  <li key={r.reviewerId}><b>{r.total}</b> <span>{r.reviewerEmail}</span>{r.notes && <small className="muted">“{r.notes}”</small>}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="decision">
+            <h3>Decision <span className={`badge st-${a.status}`}>{STATUS_LABEL[a.status]}</span></h3>
+            <div className="decision-buttons">
+              <button className="btn" onClick={() => void setStatus('shortlisted')}>Shortlist</button>
+              <button className="btn primary" onClick={() => void setStatus('selected')}>Select</button>
+              <button className="btn" onClick={() => void setStatus('declined')}>Decline</button>
+              <button className="btn ghost" onClick={() => void setStatus('submitted')}>Reset</button>
+            </div>
+            <p className="muted tiny">Applicants are not told. Once any decision is set, they can no longer edit their application.</p>
+          </div>
+        </aside>
+      </div>
+    </article>
+  );
+}

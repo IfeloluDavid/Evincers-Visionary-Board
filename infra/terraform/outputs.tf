@@ -41,3 +41,8 @@ output "reminders" {
   description = "Whether reminder emails are deployed, and what to do next."
   value       = local.reminders_on ? "Enabled. Check ${var.reminder_from_email}'s inbox and click the AWS verification link, then request SES production access (README -> Email reminders)." : "Not deployed. Set reminder_from_email to turn on reminders."
 }
+
+output "uploads_bucket" {
+  description = "Private bucket holding grant application documents."
+  value       = aws_s3_bucket.uploads.id
+}

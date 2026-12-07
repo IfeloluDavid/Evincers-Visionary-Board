@@ -21,3 +21,8 @@ allow_self_signup = true
 # Cost safety net (emails you if the account's monthly spend is forecast to pass the limit):
 # budget_email       = "you@example.org"
 # monthly_budget_usd = 10
+
+# Business grant (applications): who can review them, and the application window (ISO timestamps with your UTC offset).
+# admin_emails = "first@example.org,second@example.org"
+# grant_opens  = "2026-12-08T08:00:00+01:00"
+# grant_closes = "2026-12-14T23:59:00+01:00"

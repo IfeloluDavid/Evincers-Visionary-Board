@@ -42,7 +42,7 @@ function toSession(s: CognitoUserSession): Session {
 
 const DEV_KEY = 'vb-dev-session';
 const devToken = (email: string, name: string) =>
-  'dev.' + btoa(encodeURIComponent(JSON.stringify({ sub: 'dev-' + email.toLowerCase(), email, name })));
+  'dev.' + btoa(encodeURIComponent(JSON.stringify({ sub: 'dev-' + email.toLowerCase(), email, name, email_verified: true })));
 
 function readDev(): Session | null {
   try {

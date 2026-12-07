@@ -1,4 +1,5 @@
-import { BellRing } from 'lucide-react';
+import { BellRing, Mail } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
@@ -58,6 +59,11 @@ export default function Settings() {
             </label>
           ))}
         </div>
+      </section>
+      <section className="card-plain">
+        <Band icon={Mail} title="Print my postcard" hint="For your wall, Bible or fridge" />
+        <p>Print your Visionary Postcard or The Write-Up, filled in from your board or blank to write by hand.</p>
+        <div className="actions-left"><Link to="/postcard" className="btn">Open the postcard</Link></div>
       </section>
     </>
   );

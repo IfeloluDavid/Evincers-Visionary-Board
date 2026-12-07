@@ -1,5 +1,5 @@
-// Bundles the two Lambdas: dist/index.mjs (API) and dist/reminders.mjs (scheduled emails). The AWS SDK v3 ships with the
-// nodejs22.x Lambda runtime, so it is left external to keep the zip tiny.
+// Bundles the two Lambdas: dist/index.mjs (API) and dist/reminders.mjs (scheduled emails). The DynamoDB, SES and Cognito SDK clients ship with the
+// nodejs22.x Lambda runtime, so they are left external to keep the zip small.
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
 
@@ -13,7 +13,16 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
-  external: ['@aws-sdk/*'],
+  // Clients that ship with the Lambda runtime stay external. The S3 client and presigner are bundled: they are
+  // only used for file uploads, and bundling avoids depending on the runtime's copy.
+  external: [
+    '@aws-sdk/client-dynamodb',
+    '@aws-sdk/lib-dynamodb',
+    '@aws-sdk/client-sesv2',
+    '@aws-sdk/client-cognito-identity-provider',
+  ],
+  // Some bundled dependencies still call require(); give the ES-module bundle a working one.
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   sourcemap: true,
   logLevel: 'info',
 });

@@ -1,6 +1,9 @@
 import { getIdToken, signOut } from './auth';
 import { config } from './config';
-import type { Gratitude, Journey, Me, PublicVision, Reminders, Step, StepInput, UpcomingStep, Vision, VisionInput } from './types';
+import type {
+  AdminGrantDetail, AdminGrantRow, GrantConfig, GrantCriterion, GrantReview, GrantStatus, Gratitude, Journey, Me,
+  MyGrant, PublicVision, Reminders, Step, StepInput, UpcomingStep, UploadTicket, Vision, VisionInput,
+} from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -65,4 +68,33 @@ export const api = {
   gratitude: () => request<{ entries: Gratitude[]; total: number }>('GET', '/gratitude'),
   addGratitude: (text: string) => request<{ entry: Gratitude }>('POST', '/gratitude', { text }).then((r) => r.entry),
   deleteGratitude: (id: string) => request<void>('DELETE', `/gratitude/${id}`),
+
+  grantConfig: () => request<GrantConfig>('GET', '/grants/config'),
+  myGrant: () => request<{ application: MyGrant | null }>('GET', '/grants/mine').then((r) => r.application),
+  saveGrant: (body: Record<string, unknown>) =>
+    request<{ application: MyGrant }>('PUT', '/grants/mine', body).then((r) => r.application),
+  grantUploadTicket: (file: { name: string; contentType: string; size: number; kind: 'proposal' | 'records' }) =>
+    request<UploadTicket>('POST', '/grants/uploads', file),
+
+  adminGrants: () => request<{ grants: AdminGrantRow[]; maxScore: number }>('GET', '/admin/grants'),
+  adminGrant: (userId: string) => request<AdminGrantDetail>('GET', `/admin/grants/${encodeURIComponent(userId)}`),
+  adminReview: (userId: string, scores: Record<GrantCriterion, number>, notes: string) =>
+    request<{ review: GrantReview }>('PUT', `/admin/grants/${encodeURIComponent(userId)}/review`, { scores, notes }).then((r) => r.review),
+  adminSetStatus: (userId: string, status: GrantStatus) =>
+    request<unknown>('PATCH', `/admin/grants/${encodeURIComponent(userId)}`, { status }),
 };
+
+/** Sends the file straight to private storage using the signed form from the API, reporting progress as it goes. */
+export function uploadToStorage(ticket: UploadTicket, file: File, onProgress: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(ticket.fields)) form.append(k, v);
+    form.append('file', file); // must come last
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', ticket.url);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('The upload was rejected. Check the file type and size.')));
+    xhr.onerror = () => reject(new Error('The upload failed. Check your connection and try again.'));
+    xhr.send(form);
+  });
+}

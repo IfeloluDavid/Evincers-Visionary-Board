@@ -183,6 +183,32 @@ To develop the UI against your real deployed backend instead, run `scripts/dev-c
 
 Tests and checks: `cd backend && npm test && npm run typecheck`, `cd web && npm run build`.
 
+## Dinner & Awards: Business Grant
+
+The **Events** page (and a countdown to the dinner) hosts the business grant. Members apply in the app; a small group
+of administrators reviews and scores the applications.
+
+**Applicants** give their business details, years trading, customer base and rating, capacity, progress and expansion
+plans, two or more customer references, a video link and a proposal, plus bookkeeping records if they have them.
+Businesses must have been trading for at least a year. Documents go straight to a **private** S3 bucket through a
+short-lived signed upload (PDF, Word, Excel, CSV or image, up to 25 MB each); nobody but administrators can open them.
+An application can be edited until the deadline or until a reviewer starts a decision.
+
+**Administrators** (the *Review* link) see every submitted application, score it 0-10 on five criteria (capacity,
+progress, expansion, customer base, customer feedback), add private notes, then shortlist / select / decline.
+Scores are averaged across reviewers, and the list exports to CSV. **Applicants never see these decisions**: their view
+always says "submitted", so the winners can be announced at the event.
+
+Set these as GitHub repository variables (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
+
+| Variable | Example | Meaning |
+| --- | --- | --- |
+| `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review. They must sign up in the app and confirm their email. |
+| `GRANT_OPENS` | `2026-12-08T08:00:00+01:00` | Optional. When applications open. Empty = already open. |
+| `GRANT_CLOSES` | `2026-12-14T23:59:00+01:00` | Optional. Deadline. Empty = no deadline. |
+
+Local development: `npm run dev:api` serves a fake S3; sign in to the dev app as `admin@example.org` to try the review screens.
+
 ## Email reminders
 
 Reminders are optional and switched on by one Terraform variable. Amazon SES (AWS's email service) requires a few

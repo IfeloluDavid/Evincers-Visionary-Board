@@ -76,6 +76,7 @@ export interface Me {
   reminders: Reminders;
   /** false until the reminder emailer is deployed and SES is set up. */
   remindersConfigured: boolean;
+  isAdmin: boolean;
   verse: Verse;
 }
 
@@ -97,4 +98,114 @@ export interface Journey {
   bestStreakWeeks: number;
   stats: { visions: number; achieved: number; stepsDone: number; gratitude: number; areas: number; shared: number };
   badges: Badge[];
+}
+
+// ------------------------------------------------------------------ business grant
+
+export type GrantWindow = 'upcoming' | 'open' | 'closed';
+export type GrantStatus = 'draft' | 'submitted' | 'shortlisted' | 'selected' | 'declined';
+export const GRANT_CRITERIA = ['capacity', 'progress', 'expansion', 'customers', 'references'] as const;
+export type GrantCriterion = (typeof GRANT_CRITERIA)[number];
+
+export interface GrantConfig {
+  window: GrantWindow;
+  opens: string | null;
+  closes: string | null;
+  minYears: number;
+  maxUploadMb: number;
+  allowedTypes: string[];
+  isAdmin: boolean;
+}
+
+export interface GrantReference {
+  name: string;
+  contact: string;
+  relationship: string;
+}
+
+export interface GrantFile {
+  key: string;
+  name: string;
+  size: number;
+  kind: 'proposal' | 'records';
+}
+
+export interface GrantApplication {
+  userId: string;
+  applicantName: string;
+  email: string;
+  phone: string;
+  businessName: string;
+  sector: string;
+  location: string;
+  description: string;
+  yearsInBusiness: number | null;
+  customerCount: number | null;
+  customerNotes: string;
+  selfRating: number | null;
+  teamSize: number | null;
+  monthlyRevenue: string;
+  capacity: string;
+  progress: string;
+  expansion: string;
+  amountRequested: number | null;
+  fundUse: string;
+  references: GrantReference[];
+  videoUrl: string;
+  files: GrantFile[];
+  confirmed: boolean;
+  status: GrantStatus;
+  createdAt: string;
+  updatedAt: string;
+  submittedAt: string | null;
+}
+
+/** What an applicant sees: decisions are never shown, only whether the form can still be edited. */
+export type MyGrant = GrantApplication & { locked: boolean };
+
+export interface UploadTicket {
+  key: string;
+  name: string;
+  size: number;
+  kind: 'proposal' | 'records';
+  url: string;
+  fields: Record<string, string>;
+}
+
+export interface AdminGrantRow {
+  userId: string;
+  businessName: string;
+  applicantName: string;
+  email: string;
+  phone: string;
+  sector: string;
+  location: string;
+  yearsInBusiness: number | null;
+  customerCount: number | null;
+  selfRating: number | null;
+  amountRequested: number | null;
+  status: GrantStatus;
+  submittedAt: string | null;
+  reviewCount: number;
+  averageScore: number | null;
+  myScore: number | null;
+}
+
+export interface GrantReview {
+  applicantId: string;
+  reviewerId: string;
+  reviewerEmail: string;
+  scores: Record<GrantCriterion, number>;
+  notes: string;
+  updatedAt: string;
+  total: number;
+}
+
+export interface AdminGrantDetail {
+  application: GrantApplication;
+  files: (GrantFile & { url: string })[];
+  reviews: GrantReview[];
+  myReview: GrantReview | null;
+  averageScore: number | null;
+  maxScore: number;
 }

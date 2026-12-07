@@ -1,11 +1,14 @@
-import { Flame, Heart, LayoutGrid, Mail, Route as RouteIcon, Users } from 'lucide-react';
+import { CalendarHeart, Flame, Heart, LayoutGrid, Mail, Route as RouteIcon, Users } from 'lucide-react';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import { Logo } from './components/Logo';
 import { JourneyProvider, useJourney } from './JourneyContext';
+import AdminGrants, { AdminGrantDetailPage } from './pages/AdminGrants';
 import AuthPage from './pages/AuthPage';
 import Board from './pages/Board';
 import Community from './pages/Community';
+import Events from './pages/Events';
+import Grant from './pages/Grant';
 import Gratitude from './pages/Gratitude';
 import Journey from './pages/Journey';
 import Postcard from './pages/Postcard';
@@ -18,12 +21,16 @@ const NAV = [
   { to: '/journey', label: 'Journey', icon: RouteIcon },
   { to: '/gratitude', label: 'Gratitude', icon: Heart },
   { to: '/community', label: 'Community', icon: Users },
+  { to: '/events', label: 'Events', icon: CalendarHeart },
   { to: '/postcard', label: 'Postcard', icon: Mail },
 ] as const;
 
+/** Phone tab bar: five fits comfortably, so the printable postcard lives only in the top bar and Settings. */
+const TABS = NAV.filter((n) => n.to !== '/postcard');
+
 function Frame() {
   const { session, signOut } = useAuth();
-  const { journey } = useJourney();
+  const { journey, me } = useJourney();
   const initial = (session?.name ?? '?').trim().charAt(0).toUpperCase();
 
   return (
@@ -38,6 +45,7 @@ function Frame() {
               {item.label}
             </NavLink>
           ))}
+          {me?.isAdmin && <NavLink to="/admin/grants">Review</NavLink>}
         </nav>
         <div className="who">
           {journey && journey.streakWeeks > 0 && (
@@ -62,7 +70,7 @@ function Frame() {
       </footer>
 
       <nav className="tabbar no-print" aria-label="Main">
-        {NAV.map((item) => (
+        {TABS.map((item) => (
           <NavLink key={item.to} to={item.to} end={'end' in item}>
             <item.icon size={22} aria-hidden />
             <span>{item.label.replace('My ', '')}</span>
@@ -97,6 +105,10 @@ export default function App() {
               <Route path="journey" element={<Journey />} />
               <Route path="gratitude" element={<Gratitude />} />
               <Route path="community" element={<Community />} />
+              <Route path="events" element={<Events />} />
+              <Route path="grants" element={<Grant />} />
+              <Route path="admin/grants" element={<AdminGrants />} />
+              <Route path="admin/grants/:userId" element={<AdminGrantDetailPage />} />
               <Route path="postcard" element={<Postcard />} />
               <Route path="settings" element={<Settings />} />
             </Route>

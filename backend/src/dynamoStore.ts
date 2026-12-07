@@ -8,7 +8,7 @@ import {
   QueryCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { Store } from './store.js';
-import type { Gratitude, Profile, Step, Vision } from './types.js';
+import type { GrantApplication, GrantReview, Gratitude, Profile, Step, Vision } from './types.js';
 
 /**
  * Single-table design
@@ -18,9 +18,12 @@ import type { Gratitude, Profile, Step, Vision } from './types.js';
  *   USER#<id>     STEP#<visionId>#<stepId>   Step
  *   USER#<id>     GRATITUDE#<id>             Gratitude journal entry
  *   USER#<id>     PROFILE                    Settings (reminder frequency)
+ *   USER#<id>     GRANT                      Business grant application (one per member)
+ *   USER#<id>     GRANTREVIEW#<reviewerId>   A reviewer's scores for that application
  *
- *   GSI1 (only on visions shared with the church)
- *   GSI1PK = "SHARED", GSI1SK = <updatedAt>#<visionId>   -> Community feed
+ *   GSI1 (sparse)
+ *   GSI1PK = "SHARED",   GSI1SK = <updatedAt>#<visionId>   -> Community feed (visions shared with the church)
+ *   GSI1PK = "GRANTAPP", GSI1SK = <submittedAt>#<userId>   -> every submitted grant application
  *
  * IDs are time-sortable, so a Query on a partition returns items oldest-first.
  */
@@ -30,6 +33,8 @@ const stepSk = (visionId: string, stepId: string) => `STEP#${visionId}#${stepId}
 
 const gratitudeSk = (id: string) => `GRATITUDE#${id}`;
 const PROFILE_SK = 'PROFILE';
+const GRANT_SK = 'GRANT';
+const grantReviewSk = (reviewerId: string) => `GRANTREVIEW#${reviewerId}`;
 
 const KEY_FIELDS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'entity'] as const;
 
@@ -179,6 +184,52 @@ export function createDynamoStore(tableName: string, client?: DynamoDBDocumentCl
 
     async deleteGratitude(userId, id) {
       await doc.send(new DeleteCommand({ TableName: tableName, Key: { PK: userPk(userId), SK: gratitudeSk(id) } }));
+    },
+
+    async getGrant(userId) {
+      const item = await getItem(userPk(userId), GRANT_SK);
+      return item ? strip<GrantApplication>(item) : null;
+    },
+
+    async putGrant(app) {
+      const item: Record<string, unknown> = { ...app, PK: userPk(app.userId), SK: GRANT_SK, entity: 'GRANT' };
+      if (app.status !== 'draft') {
+        item.GSI1PK = 'GRANTAPP';
+        item.GSI1SK = `${app.submittedAt ?? app.updatedAt}#${app.userId}`;
+      }
+      await doc.send(new PutCommand({ TableName: tableName, Item: item }));
+    },
+
+    async listSubmittedGrants() {
+      const items: Record<string, unknown>[] = [];
+      let startKey: Record<string, unknown> | undefined;
+      do {
+        const res = await doc.send(
+          new QueryCommand({
+            TableName: tableName,
+            IndexName: 'GSI1',
+            KeyConditionExpression: 'GSI1PK = :pk',
+            ExpressionAttributeValues: { ':pk': 'GRANTAPP' },
+            ExclusiveStartKey: startKey,
+          }),
+        );
+        items.push(...((res.Items ?? []) as Record<string, unknown>[]));
+        startKey = res.LastEvaluatedKey;
+      } while (startKey);
+      return items.map((i) => strip<GrantApplication>(i));
+    },
+
+    async listGrantReviews(applicantId) {
+      return (await queryAll(applicantId, 'GRANTREVIEW#')).map((i) => strip<GrantReview>(i));
+    },
+
+    async putGrantReview(review) {
+      await doc.send(
+        new PutCommand({
+          TableName: tableName,
+          Item: { ...review, PK: userPk(review.applicantId), SK: grantReviewSk(review.reviewerId), entity: 'GRANTREVIEW' },
+        }),
+      );
     },
 
     async listShared(limit) {

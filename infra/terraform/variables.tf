@@ -87,3 +87,21 @@ variable "monthly_budget_usd" {
   type        = number
   default     = 10
 }
+
+variable "admin_emails" {
+  description = "Comma-separated email addresses of church administrators. They can review grant applications. Must be verified Cognito accounts."
+  type        = string
+  default     = ""
+}
+
+variable "grant_opens" {
+  description = "Optional ISO timestamp (e.g. 2026-12-08T08:00:00+01:00) when grant applications open. Empty = already open."
+  type        = string
+  default     = ""
+}
+
+variable "grant_closes" {
+  description = "Optional ISO timestamp when grant applications close, e.g. 2026-12-14T23:59:00+01:00. Empty = no deadline."
+  type        = string
+  default     = ""
+}

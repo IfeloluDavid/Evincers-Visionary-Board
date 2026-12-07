@@ -1,4 +1,4 @@
-import type { Gratitude, Profile, Step, Vision } from './types.js';
+import type { GrantApplication, GrantReview, Gratitude, Profile, Step, Vision } from './types.js';
 
 /**
  * Persistence boundary. The Lambda uses the DynamoDB implementation
@@ -25,6 +25,13 @@ export interface Store {
   putGratitude(entry: Gratitude): Promise<void>;
   getGratitude(userId: string, id: string): Promise<Gratitude | null>;
   deleteGratitude(userId: string, id: string): Promise<void>;
+
+  getGrant(userId: string): Promise<GrantApplication | null>;
+  putGrant(application: GrantApplication): Promise<void>;
+  /** Every application that has been submitted (not drafts), oldest first. */
+  listSubmittedGrants(): Promise<GrantApplication[]>;
+  listGrantReviews(applicantId: string): Promise<GrantReview[]>;
+  putGrantReview(review: GrantReview): Promise<void>;
 
   /** Visions with visibility === 'church', newest activity first. */
   listShared(limit: number): Promise<Vision[]>;

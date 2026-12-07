@@ -3,7 +3,7 @@ name: Deploy
 # Deploys to AWS whenever main changes (or on demand from the Actions tab).
 # Needs the one-time setup in README -> "Deploy from GitHub": a role to assume plus four repository *variables*
 # (not secrets): AWS_DEPLOY_ROLE_ARN, AWS_REGION, TF_STATE_BUCKET, TF_LOCK_TABLE. Optional: REMINDER_FROM_EMAIL,
-# REMINDER_TIMEZONE (turn on weekly reminder emails); ADMIN_EMAILS, GRANT_OPENS, GRANT_CLOSES (grants).
+# REMINDER_TIMEZONE (turn on weekly reminder emails); ADMIN_EMAILS, GRANT_OPENS, GRANT_CLOSES (grants), VOTING_OPENS, VOTING_CLOSES (awards).
 on:
   push:
     branches: [main]
@@ -50,6 +50,8 @@ jobs:
           TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
           TF_VAR_grant_opens: ${{ vars.GRANT_OPENS }}
           TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES }}
+          TF_VAR_voting_opens: ${{ vars.VOTING_OPENS }}
+          TF_VAR_voting_closes: ${{ vars.VOTING_CLOSES }}
         run: ./scripts/deploy.sh -auto-approve
 
       - name: Site URL

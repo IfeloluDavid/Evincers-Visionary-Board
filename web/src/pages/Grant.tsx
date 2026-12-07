@@ -1,11 +1,12 @@
-import { Banknote, BarChart3, Building2, FileUp, Phone, Rocket, Video, X } from 'lucide-react';
+import { Banknote, BarChart3, Building2, FileUp, Phone, Plus, Rocket, Video, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, uploadToStorage } from '../api';
 import Band from '../components/Band';
+import { DinnerHero, ThankYou } from '../components/Dinner';
 import { formatDateTime } from '../lib';
 import { useToast } from '../Toast';
-import type { GrantApplication, GrantConfig, GrantFile, GrantReference, MyGrant } from '../types';
+import type { GrantApplication, GrantConfig, GrantFile, GrantReference, GrantVideo, MyGrant } from '../types';
 
 interface Form {
   phone: string;
@@ -16,38 +17,35 @@ interface Form {
   yearsInBusiness: string;
   customerCount: string;
   customerNotes: string;
-  selfRating: number | null;
   teamSize: string;
   monthlyRevenue: string;
   capacity: string;
   progress: string;
   expansion: string;
-  amountRequested: string;
   fundUse: string;
   references: GrantReference[];
   videoUrl: string;
+  moreVideos: GrantVideo[];
   files: GrantFile[];
   confirmed: boolean;
 }
 
+const MAX_MORE_VIDEOS = 4;
 const emptyRef = (): GrantReference => ({ name: '', contact: '', relationship: '' });
 const EMPTY: Form = {
   phone: '', businessName: '', sector: '', location: '', description: '', yearsInBusiness: '', customerCount: '',
-  customerNotes: '', selfRating: null, teamSize: '', monthlyRevenue: '', capacity: '', progress: '', expansion: '',
-  amountRequested: '', fundUse: '', references: [emptyRef(), emptyRef(), emptyRef()], videoUrl: '', files: [], confirmed: false,
+  customerNotes: '', teamSize: '', monthlyRevenue: '', capacity: '', progress: '', expansion: '', fundUse: '',
+  references: [emptyRef(), emptyRef(), emptyRef()], videoUrl: '', moreVideos: [], files: [], confirmed: false,
 };
 
+const text = (n: number | null | undefined) => (n == null ? '' : String(n));
 const fromApp = (a: GrantApplication): Form => ({
   phone: a.phone, businessName: a.businessName, sector: a.sector, location: a.location, description: a.description,
-  yearsInBusiness: a.yearsInBusiness == null ? '' : String(a.yearsInBusiness),
-  customerCount: a.customerCount == null ? '' : String(a.customerCount),
-  customerNotes: a.customerNotes, selfRating: a.selfRating,
-  teamSize: a.teamSize == null ? '' : String(a.teamSize),
-  monthlyRevenue: a.monthlyRevenue, capacity: a.capacity, progress: a.progress, expansion: a.expansion,
-  amountRequested: a.amountRequested == null ? '' : String(a.amountRequested),
-  fundUse: a.fundUse,
+  yearsInBusiness: text(a.yearsInBusiness), customerCount: text(a.customerCount), customerNotes: a.customerNotes,
+  teamSize: text(a.teamSize), monthlyRevenue: a.monthlyRevenue, capacity: a.capacity, progress: a.progress,
+  expansion: a.expansion, fundUse: a.fundUse,
   references: [...a.references, emptyRef(), emptyRef(), emptyRef()].slice(0, 3),
-  videoUrl: a.videoUrl, files: a.files, confirmed: a.confirmed,
+  videoUrl: a.videoUrl, moreVideos: a.moreVideos ?? [], files: a.files, confirmed: a.confirmed,
 });
 
 const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -56,11 +54,10 @@ const toBody = (f: Form) => ({
   yearsInBusiness: numOrNull(f.yearsInBusiness),
   customerCount: numOrNull(f.customerCount),
   teamSize: numOrNull(f.teamSize),
-  amountRequested: numOrNull(f.amountRequested),
   references: f.references.filter((r) => r.name || r.contact || r.relationship),
+  moreVideos: f.moreVideos.filter((v) => v.url.trim()),
 });
 
-const RATINGS = ['Needs work', 'Fair', 'Good', 'Very good', 'Excellent'];
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg';
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -81,6 +78,7 @@ export default function Grant() {
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState<{ kind: string; pct: number } | null>(null);
+  const [justSubmitted, setJustSubmitted] = useState(false);
   const proposalInput = useRef<HTMLInputElement>(null);
   const recordsInput = useRef<HTMLInputElement>(null);
 
@@ -98,6 +96,8 @@ export default function Grant() {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const setRef = (i: number, k: keyof GrantReference, v: string) =>
     setForm((f) => ({ ...f, references: f.references.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
+  const setVideo = (i: number, k: keyof GrantVideo, v: string) =>
+    setForm((f) => ({ ...f, moreVideos: f.moreVideos.map((m, j) => (j === i ? { ...m, [k]: v } : m)) }));
 
   if (!loaded) return <p className="muted">Loading…</p>;
   if (!config) return <p className="error banner" role="alert">{error || 'Could not load the grant form.'}</p>;
@@ -107,10 +107,22 @@ export default function Grant() {
   const open = config.window === 'open';
   const readOnly = locked || !open;
 
+  if (justSubmitted) {
+    return (
+      <>
+        <DinnerHero compact />
+        <ThankYou title="Application received">
+          <p>Thank you for applying. Our panel will review every application, and the selected businesses will be announced at the Dinner &amp; Awards Night.</p>
+          <p>You can still edit your application until applications close.</p>
+        </ThankYou>
+      </>
+    );
+  }
+
   if (!app && !open) {
     return (
       <>
-        <header className="page-head"><h1 className="script-title">Business <span>Grant</span></h1></header>
+        <DinnerHero compact />
         <section className="empty">
           <h2 className="script-h">{config.window === 'closed' ? 'Applications are closed' : 'Applications have not opened yet'}</h2>
           <p>
@@ -128,11 +140,16 @@ export default function Grant() {
     setBusy(submit ? 'submit' : 'draft');
     setError('');
     try {
+      const wasSubmitted = submitted;
       const saved = await api.saveGrant({ ...toBody(form), submit });
       setApp(saved);
       setForm(fromApp(saved));
-      toast({ kind: 'info', title: submit ? 'Application submitted' : 'Draft saved', body: submit ? 'Thank you. You can still edit it until applications close.' : undefined });
-      if (submit) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (submit && !wasSubmitted) {
+        setJustSubmitted(true);
+        window.scrollTo({ top: 0 });
+      } else {
+        toast({ kind: 'info', title: submit ? 'Changes saved' : 'Draft saved' });
+      }
     } catch (err) {
       setError((err as Error).message);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -180,12 +197,11 @@ export default function Grant() {
 
   return (
     <article className="grant">
-      <header className="page-head">
-        <h1 className="script-title">Business <span>Grant</span></h1>
-        <p className="muted">
-          {open && config.closes ? `Applications close ${formatDateTime(config.closes)}.` : 'Apply to be considered for the church business grant.'}
-        </p>
-      </header>
+      <DinnerHero compact />
+      <h2 className="dinner-h center-text">Business Grant</h2>
+      <p className="muted center-text">
+        {open && config.closes ? `Applications close ${formatDateTime(config.closes)}.` : 'Apply to be considered for the church business grant.'}
+      </p>
 
       {submitted && !locked && open && (
         <p className="notice" role="status">
@@ -204,14 +220,18 @@ export default function Grant() {
       <section className="card-plain look-for">
         <h2>What we are looking for</h2>
         <ul>
-          <li><b>An established business.</b> You must already be trading (at least {config.minYears} year), not just starting.</li>
           <li><b>Capacity.</b> Show us what your business can do today.</li>
           <li><b>Progress.</b> How has the business grown recently?</li>
           <li><b>Expansion.</b> Where will this grant take you next?</li>
+          <li><b>Your customers.</b> Who you serve, and how they experience your business.</li>
         </ul>
+        <p>
+          The grant comes in three tiers: <b>₦100,000</b>, <b>₦70,000</b> and <b>₦50,000</b>. Our panel decides who receives
+          which, so there is no amount to request.
+        </p>
         <p className="muted small">
-          You will need a link to a short video, a proposal document, and (if you can) your bookkeeping records. We may
-          contact customers you name to hear how the business is doing.
+          You will need a short video of you telling your business story, a proposal document, and (if you can) your
+          bookkeeping records. We may contact customers you name to ask about your progress and delivery.
         </p>
       </section>
 
@@ -233,8 +253,8 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={BarChart3} title="Your track record" hint="How long, and how many customers?" />
             <div className="row">
-              <Field label="Years in this business" hint={`(at least ${config.minYears})`}>
-                <input type="number" min={0} step="0.5" inputMode="decimal" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
+              <Field label="Years in this business">
+                <input type="number" min={0} step="any" inputMode="decimal" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
               </Field>
               <Field label="Current number of customers">
                 <input type="number" min={0} step={1} inputMode="numeric" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
@@ -243,18 +263,6 @@ export default function Grant() {
             <Field label="Tell us about your customers" hint="(who they are, how many are regulars)">
               <textarea rows={3} maxLength={1000} value={form.customerNotes} onChange={(e) => set('customerNotes', e.target.value)} />
             </Field>
-            <fieldset className="field">
-              <legend>How would your customers rate your business?</legend>
-              <div className="rating" role="radiogroup">
-                {RATINGS.map((label, i) => (
-                  <label key={label} className={form.selfRating === i + 1 ? 'on' : ''}>
-                    <input type="radio" name="rating" checked={form.selfRating === i + 1} onChange={() => set('selfRating', i + 1)} />
-                    <strong>{i + 1}</strong>
-                    <small>{label}</small>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div className="row">
               <Field label="People working in the business" hint="(including you)">
                 <input type="number" min={0} step={1} inputMode="numeric" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
@@ -276,11 +284,7 @@ export default function Grant() {
             <Field label="Expansion plans" hint="(where will the business go next?)">
               <textarea rows={4} maxLength={2000} value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
             </Field>
-            <div className="row">
-              <Field label="Amount you are requesting"><input type="number" min={0} inputMode="numeric" value={form.amountRequested} onChange={(e) => set('amountRequested', e.target.value)} /></Field>
-              <span />
-            </div>
-            <Field label="What would the funds be used for?"><textarea rows={3} maxLength={1500} value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
+            <Field label="What would the grant be used for?"><textarea rows={3} maxLength={1500} value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
@@ -292,14 +296,37 @@ export default function Grant() {
                 <Field label={i === 0 ? 'Their relationship to you' : ' '}><input aria-label={`Reference ${i + 1} relationship`} placeholder="e.g. regular customer" value={r.relationship} maxLength={80} onChange={(e) => setRef(i, 'relationship', e.target.value)} /></Field>
               </div>
             ))}
-            <p className="muted small">With your permission, we may contact these customers to ask how the business is doing.</p>
+            <p className="muted small">With your permission, we may contact these customers to ask about your progress and delivery.</p>
           </section>
 
           <section className="card-plain">
-            <Band icon={Video} title="Your video" hint="Show us the business" />
-            <Field label="Link to your video" hint="(YouTube, Google Drive, Instagram, etc. Make sure anyone with the link can view it)">
+            <Band icon={Video} title="Your story in video" hint="Let us meet you and your business" />
+            <Field label="Your main video" hint="(record yourself speaking to the camera and tell us your business story)">
               <input type="url" placeholder="https://…" value={form.videoUrl} maxLength={500} onChange={(e) => set('videoUrl', e.target.value)} />
             </Field>
+            <p className="muted small">
+              Share a link (YouTube, Google Drive, Instagram, etc.) and make sure anyone with the link can view it.
+            </p>
+
+            <div className="more-videos">
+              <strong>More videos <span className="muted small">(optional)</span></strong>
+              <p className="muted small">
+                Show us your products, your process, your location, or anything else. Or you can combine everything into
+                your main video.
+              </p>
+              {form.moreVideos.map((v, i) => (
+                <div key={i} className="video-row">
+                  <input aria-label={`Extra video ${i + 1} link`} type="url" placeholder="https://…" value={v.url} maxLength={500} onChange={(e) => setVideo(i, 'url', e.target.value)} />
+                  <input aria-label={`Extra video ${i + 1} description`} placeholder="What does it show? (e.g. our products)" value={v.label} maxLength={60} onChange={(e) => setVideo(i, 'label', e.target.value)} />
+                  <button type="button" className="icon" aria-label={`Remove extra video ${i + 1}`} onClick={() => set('moreVideos', form.moreVideos.filter((_, j) => j !== i))}><X size={16} aria-hidden /></button>
+                </div>
+              ))}
+              {form.moreVideos.length < MAX_MORE_VIDEOS && (
+                <button type="button" className="btn sm" onClick={() => set('moreVideos', [...form.moreVideos, { url: '', label: '' }])}>
+                  <Plus size={16} aria-hidden /> Add another video
+                </button>
+              )}
+            </div>
           </section>
 
           <section className="card-plain">

@@ -26,3 +26,7 @@ allow_self_signup = true
 # admin_emails = "first@example.org,second@example.org"
 # grant_opens  = "2026-12-08T08:00:00+01:00"
 # grant_closes = "2026-12-14T23:59:00+01:00"
+
+# Awards voting window:
+# voting_opens  = "2026-12-11T08:00:00+01:00"
+# voting_closes = "2026-12-20T12:00:00+01:00"

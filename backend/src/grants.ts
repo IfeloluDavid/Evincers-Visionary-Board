@@ -1,27 +1,27 @@
-import { newId, now, ok, requireAdmin, type Ctx, type Handler, type Settings } from './core.js';
+import { newId, now, ok, requireAdmin, windowState, type Ctx, type Handler, type Settings } from './core.js';
 import { UPLOAD_RULES } from './files.js';
 import {
   GRANT_CRITERIA,
+  GRANT_TIERS,
   type GrantApplication,
   type GrantCriterion,
   type GrantFile,
   type GrantReference,
   type GrantReview,
   type GrantStatus,
+  type GrantTier,
+  type GrantVideo,
 } from './types.js';
 import { ApiError, asBody } from './validate.js';
 
-/** "Must have been in the business, not just starting." */
-export const MIN_YEARS = 1;
 const MAX_FILES = 6;
+const MAX_MORE_VIDEOS = 4;
 const MAX_REFERENCES = 3;
 
 export type GrantWindow = 'upcoming' | 'open' | 'closed';
 
 export function grantWindow(settings: Settings, at: Date): GrantWindow {
-  if (settings.grantOpens && at < new Date(settings.grantOpens)) return 'upcoming';
-  if (settings.grantCloses && at > new Date(settings.grantCloses)) return 'closed';
-  return 'open';
+  return windowState(settings.grantOpens, settings.grantCloses, at);
 }
 
 function requireOpen(ctx: Ctx): void {
@@ -81,16 +81,30 @@ function parseFiles(v: unknown, userId: string): GrantFile[] {
   });
 }
 
-function parseUrl(b: Body, key: string): string | undefined {
-  const v = str(b, key, 500);
-  if (!v) return v;
+function checkedUrl(v: string): string {
   try {
     const u = new URL(v);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error();
     return u.toString();
   } catch {
-    throw new ApiError(400, 'The video link must be a web address, e.g. https://youtu.be/…');
+    throw new ApiError(400, 'Video links must be web addresses, e.g. https://youtu.be/…');
   }
+}
+
+function parseUrl(b: Body, key: string): string | undefined {
+  const v = str(b, key, 500);
+  return v ? checkedUrl(v) : v;
+}
+
+function parseMoreVideos(v: unknown): GrantVideo[] {
+  if (!Array.isArray(v) || v.length > MAX_MORE_VIDEOS) throw new ApiError(400, `Add at most ${MAX_MORE_VIDEOS} extra videos`);
+  return v
+    .map((r) => {
+      const o = asBody(r);
+      return { url: str(o, 'url', 500) ?? '', label: str(o, 'label', 60) ?? '' };
+    })
+    .filter((r) => r.url)
+    .map((r) => ({ ...r, url: checkedUrl(r.url) }));
 }
 
 /** Only the fields present in the request are changed, so a draft can be saved piece by piece. */
@@ -107,15 +121,14 @@ export function parseGrantPatch(b: Body, userId: string): Partial<GrantApplicati
   set('yearsInBusiness', num(b, 'yearsInBusiness', 0, 100));
   set('customerCount', num(b, 'customerCount', 0, 100_000_000, true));
   set('customerNotes', str(b, 'customerNotes', 1000));
-  set('selfRating', num(b, 'selfRating', 1, 5, true));
   set('teamSize', num(b, 'teamSize', 0, 100_000, true));
   set('monthlyRevenue', str(b, 'monthlyRevenue', 60));
   set('capacity', str(b, 'capacity', 2000));
   set('progress', str(b, 'progress', 2000));
   set('expansion', str(b, 'expansion', 2000));
-  set('amountRequested', num(b, 'amountRequested', 0, 1e12));
   set('fundUse', str(b, 'fundUse', 1500));
   set('videoUrl', parseUrl(b, 'videoUrl'));
+  if (b.moreVideos !== undefined) patch.moreVideos = parseMoreVideos(b.moreVideos);
   if (b.references !== undefined) patch.references = parseReferences(b.references);
   if (b.files !== undefined) patch.files = parseFiles(b.files, userId);
   if (b.confirmed !== undefined) {
@@ -132,22 +145,18 @@ export function submissionProblems(a: GrantApplication): string[] {
   need(!!a.businessName, 'business name');
   need(!!a.phone, 'phone number');
   need(a.description.length >= 20, 'a description of the business (at least a sentence or two)');
-  need(
-    a.yearsInBusiness !== null && a.yearsInBusiness >= MIN_YEARS,
-    `at least ${MIN_YEARS} year in business (applicants must already be trading, not just starting)`,
-  );
+  // Whether the business has been trading long enough is judged by the reviewers, not enforced here.
+  need(a.yearsInBusiness !== null, 'how many years you have been in this business');
   need(a.customerCount !== null && a.customerCount >= 1, 'your current number of customers');
-  need(a.selfRating !== null, 'a customer rating from 1 to 5');
   need(!!a.capacity, 'a description of your capacity');
   need(!!a.progress, 'your progress in the current business');
   need(!!a.expansion, 'your expansion plans');
-  need(a.amountRequested !== null && a.amountRequested > 0, 'the amount requested');
   need(!!a.fundUse, 'what the funds would be used for');
   need(
     a.references.filter((r) => r.name && r.contact).length >= 2,
     'at least two customer references (name and phone or email) we can contact',
   );
-  need(!!a.videoUrl, 'a video link');
+  need(!!a.videoUrl, 'a link to your main video (you speaking to the camera about your business)');
   need(a.files.some((f) => f.kind === 'proposal'), 'your proposal document');
   need(a.confirmed, 'the confirmation that the information is true');
   return p;
@@ -169,19 +178,19 @@ const blank = (ctx: Ctx): GrantApplication => {
     yearsInBusiness: null,
     customerCount: null,
     customerNotes: '',
-    selfRating: null,
     teamSize: null,
     monthlyRevenue: '',
     capacity: '',
     progress: '',
     expansion: '',
-    amountRequested: null,
     fundUse: '',
     references: [],
     videoUrl: '',
+    moreVideos: [],
     files: [],
     confirmed: false,
     status: 'draft',
+    tier: null,
     createdAt: t,
     updatedAt: t,
     submittedAt: null,
@@ -194,7 +203,6 @@ export const grantConfig: Handler = async (ctx) => {
     window: grantWindow(ctx.settings, new Date()),
     opens: ctx.settings.grantOpens,
     closes: ctx.settings.grantCloses,
-    minYears: MIN_YEARS,
     maxUploadMb: UPLOAD_RULES.maxBytes / 1024 / 1024,
     allowedTypes: labels,
     isAdmin: ctx.isAdmin,
@@ -207,8 +215,15 @@ export const grantConfig: Handler = async (ctx) => {
  * whether it can still be edited.
  */
 export function memberView(app: GrantApplication) {
+  const { tier: _hidden, ...visible } = app;
   const locked = app.status !== 'draft' && app.status !== 'submitted';
-  return { ...app, status: app.status === 'draft' ? ('draft' as const) : ('submitted' as const), locked };
+  return {
+    ...visible,
+    // applications saved before extra videos existed have no list
+    moreVideos: app.moreVideos ?? [],
+    status: app.status === 'draft' ? ('draft' as const) : ('submitted' as const),
+    locked,
+  };
 }
 
 export const getMyGrant: Handler = async (ctx) => {
@@ -225,7 +240,8 @@ export const saveMyGrant: Handler = async (ctx) => {
   const body = asBody(ctx.body());
   const submit = body.submit === true;
   const merged: GrantApplication = {
-    ...(existing ?? blank(ctx)),
+    ...blank(ctx),
+    ...(existing ?? {}),
     ...parseGrantPatch(body, ctx.userId),
     applicantName: ctx.ownerName,
     email: ctx.email,
@@ -289,9 +305,8 @@ export const adminListGrants: Handler = async (ctx) => {
         location: a.location,
         yearsInBusiness: a.yearsInBusiness,
         customerCount: a.customerCount,
-        selfRating: a.selfRating,
-        amountRequested: a.amountRequested,
         status: a.status,
+        tier: a.tier ?? null,
         submittedAt: a.submittedAt,
         reviewCount: reviews.length,
         averageScore: average(reviews),
@@ -319,7 +334,7 @@ export const adminGetGrant: Handler = async (ctx) => {
     application.files.map(async (f) => ({ ...f, url: await ctx.files.createDownload(f.key, f.name) })),
   );
   return ok({
-    application,
+    application: { ...application, moreVideos: application.moreVideos ?? [], tier: application.tier ?? null },
     files,
     reviews: reviews.map((r) => ({ ...r, total: total(r.scores) })),
     myReview: reviews.find((r) => r.reviewerId === ctx.userId) ?? null,
@@ -355,14 +370,26 @@ export const adminReviewGrant: Handler = async (ctx) => {
 
 const REVIEWABLE: GrantStatus[] = ['submitted', 'shortlisted', 'selected', 'declined'];
 
+/** Set the decision and/or the tier (100k / 70k / 50k). Both stay hidden from the applicant. */
 export const adminSetGrantStatus: Handler = async (ctx) => {
   requireAdmin(ctx);
   const application = await requireSubmitted(ctx);
-  const status = asBody(ctx.body()).status;
-  if (typeof status !== 'string' || !(REVIEWABLE as string[]).includes(status)) {
-    throw new ApiError(400, `"status" must be one of: ${REVIEWABLE.join(', ')}`);
+  const b = asBody(ctx.body());
+  const updated = { ...application, updatedAt: now() };
+
+  if (b.status !== undefined) {
+    if (typeof b.status !== 'string' || !(REVIEWABLE as string[]).includes(b.status)) {
+      throw new ApiError(400, `"status" must be one of: ${REVIEWABLE.join(', ')}`);
+    }
+    updated.status = b.status as GrantStatus;
   }
-  const updated = { ...application, status: status as GrantStatus, updatedAt: now() };
+  if (b.tier !== undefined) {
+    if (b.tier !== null && !(GRANT_TIERS as readonly unknown[]).includes(b.tier)) {
+      throw new ApiError(400, `"tier" must be one of: ${GRANT_TIERS.join(', ')}, or null`);
+    }
+    updated.tier = b.tier as GrantTier | null;
+  }
+  if (b.status === undefined && b.tier === undefined) throw new ApiError(400, 'Nothing to change');
   await ctx.store.putGrant(updated);
   return ok({ application: updated });
 };

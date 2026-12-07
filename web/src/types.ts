@@ -111,10 +111,17 @@ export interface GrantConfig {
   window: GrantWindow;
   opens: string | null;
   closes: string | null;
-  minYears: number;
   maxUploadMb: number;
   allowedTypes: string[];
   isAdmin: boolean;
+}
+
+export const GRANT_TIERS = [100000, 70000, 50000] as const;
+export type GrantTier = (typeof GRANT_TIERS)[number];
+
+export interface GrantVideo {
+  url: string;
+  label: string;
 }
 
 export interface GrantReference {
@@ -142,19 +149,21 @@ export interface GrantApplication {
   yearsInBusiness: number | null;
   customerCount: number | null;
   customerNotes: string;
-  selfRating: number | null;
   teamSize: number | null;
   monthlyRevenue: string;
   capacity: string;
   progress: string;
   expansion: string;
-  amountRequested: number | null;
   fundUse: string;
   references: GrantReference[];
+  /** Main video: the owner speaking to camera about the business. */
   videoUrl: string;
+  moreVideos: GrantVideo[];
   files: GrantFile[];
   confirmed: boolean;
   status: GrantStatus;
+  /** Admin only; the applicant's view never includes it. */
+  tier?: GrantTier | null;
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
@@ -182,9 +191,8 @@ export interface AdminGrantRow {
   location: string;
   yearsInBusiness: number | null;
   customerCount: number | null;
-  selfRating: number | null;
-  amountRequested: number | null;
   status: GrantStatus;
+  tier: GrantTier | null;
   submittedAt: string | null;
   reviewCount: number;
   averageScore: number | null;
@@ -208,4 +216,42 @@ export interface AdminGrantDetail {
   myReview: GrantReview | null;
   averageScore: number | null;
   maxScore: number;
+}
+
+// ------------------------------------------------------------------------ awards voting
+
+export interface Nominee {
+  id: string;
+  name: string;
+}
+export interface AwardCategory {
+  id: string;
+  title: string;
+  nominees: Nominee[];
+}
+export type VoterState = 'unverified' | 'verified' | 'voted';
+export interface AwardsInfo {
+  categories: AwardCategory[];
+  window: GrantWindow;
+  opens: string | null;
+  closes: string | null;
+  state: VoterState;
+  /** Masked, e.g. +234••••••3779 */
+  phone: string | null;
+}
+
+export interface AdminAwards {
+  results: { id: string; title: string; totalVotes: number; nominees: (Nominee & { votes: number })[] }[];
+  ballots: number;
+  voters: { total: number; verified: number; voted: number };
+}
+
+export interface VoterRow {
+  phone: string;
+  name: string;
+  status: 'not-verified' | 'verified' | 'voted';
+  claimedName: string | null;
+  claimedEmail: string | null;
+  claimedAt: string | null;
+  votedAt: string | null;
 }

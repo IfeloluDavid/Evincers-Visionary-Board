@@ -1,7 +1,7 @@
 import { getIdToken, signOut } from './auth';
 import { config } from './config';
 import type {
-  AdminGrantDetail, AdminGrantRow, GrantConfig, GrantCriterion, GrantReview, GrantStatus, Gratitude, Journey, Me,
+  AdminAwards, AdminGrantDetail, AdminGrantRow, AwardsInfo, GrantTier, VoterRow, GrantConfig, GrantCriterion, GrantReview, GrantStatus, Gratitude, Journey, Me,
   MyGrant, PublicVision, Reminders, Step, StepInput, UpcomingStep, UploadTicket, Vision, VisionInput,
 } from './types';
 
@@ -80,8 +80,20 @@ export const api = {
   adminGrant: (userId: string) => request<AdminGrantDetail>('GET', `/admin/grants/${encodeURIComponent(userId)}`),
   adminReview: (userId: string, scores: Record<GrantCriterion, number>, notes: string) =>
     request<{ review: GrantReview }>('PUT', `/admin/grants/${encodeURIComponent(userId)}/review`, { scores, notes }).then((r) => r.review),
-  adminSetStatus: (userId: string, status: GrantStatus) =>
-    request<unknown>('PATCH', `/admin/grants/${encodeURIComponent(userId)}`, { status }),
+  adminSetStatus: (userId: string, change: { status?: GrantStatus; tier?: GrantTier | null }) =>
+    request<unknown>('PATCH', `/admin/grants/${encodeURIComponent(userId)}`, change),
+
+  awards: () => request<AwardsInfo>('GET', '/awards'),
+  verifyVoter: (phone: string) => request<{ state: AwardsInfo['state']; phone: string }>('POST', '/awards/verify', { phone }),
+  castVotes: (choices: Record<string, string>) => request<{ state: 'voted' }>('POST', '/awards/vote', { choices }),
+
+  adminAwards: () => request<AdminAwards>('GET', '/admin/awards'),
+  adminVoters: () => request<{ voters: VoterRow[] }>('GET', '/admin/voters').then((r) => r.voters),
+  importVoters: (text: string) =>
+    request<{ added: number; alreadyOnList: number; invalid: string[]; invalidCount: number }>('POST', '/admin/voters', { text }),
+  voterAction: (phone: string, action: 'release' | 'void') =>
+    request<unknown>('PATCH', `/admin/voters/${encodeURIComponent(phone)}`, { action }),
+  deleteVoter: (phone: string) => request<void>('DELETE', `/admin/voters/${encodeURIComponent(phone)}`),
 };
 
 /** Sends the file straight to private storage using the signed form from the API, reporting progress as it goes. */

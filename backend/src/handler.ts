@@ -16,6 +16,7 @@ import { computeJourney } from './journey.js';
 import type { Store } from './store.js';
 import { LIMITS, type Gratitude, type PublicVision, type Step, type Vision } from './types.js';
 import { verseForDay } from './verses.js';
+import { adminAwards, adminDeleteVoter, adminImportVoters, adminListVoters, adminVoterAction, awardsInfo, castVotes, verifyVoter } from './voting.js';
 
 export { newId };
 
@@ -273,6 +274,14 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/admin/grants/:userId', adminGetGrant],
   ['PUT', '/admin/grants/:userId/review', adminReviewGrant],
   ['PATCH', '/admin/grants/:userId', adminSetGrantStatus],
+  ['GET', '/awards', awardsInfo],
+  ['POST', '/awards/verify', verifyVoter],
+  ['POST', '/awards/vote', castVotes],
+  ['GET', '/admin/awards', adminAwards],
+  ['GET', '/admin/voters', adminListVoters],
+  ['POST', '/admin/voters', adminImportVoters],
+  ['PATCH', '/admin/voters/:phone', adminVoterAction],
+  ['DELETE', '/admin/voters/:phone', adminDeleteVoter],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {

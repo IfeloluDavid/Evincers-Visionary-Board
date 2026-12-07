@@ -1,0 +1,214 @@
+/* =====================================================================
+   Dinner & Awards Night: the flyer's look (black, amber, gold lettering, a red script "Night").
+   Applied to the whole page (header, background, tab bar) on /events, /vote and /grants by adding
+   the class `theme-dinner` to <body>, so every component picks up the colours through the tokens.
+   ===================================================================== */
+
+body.theme-dinner {
+  --bg: #0b0705;
+  --surface: #16100a;
+  --band: #2b1d0d;
+  --line: #5a4219;
+  --ink: #fbf3de;
+  --muted: #cdb88f;
+  --gold: #e9b949;
+  --gold-title: #f2c75c;
+  --link: #f2c75c;
+  --btn: #e9b949;
+  --btn-ink: #1a0f05;
+  --disc-bg: #e9b949;
+  --disc-ink: #1a0f05;
+  --danger: #ff7a6b;
+  --ok: #72d9a0;
+  --warn: #f2c75c;
+  --shadow: 0 1px 2px rgb(0 0 0 / 60%), 0 12px 34px rgb(0 0 0 / 50%);
+  --logo-navy: #fbf3de;
+  --logo-gold: #e9b949;
+  --red: #e03232;
+  --font-display: 'Cinzel Variable', 'Cinzel', Georgia, serif;
+  --font-script: 'Great Vibes', cursive;
+  color-scheme: dark;
+  background: #0b0705;
+}
+
+/* The spotlight glow lives on its own fixed layer behind the page. (A `fixed` body background is unreliable on
+   iPhones and does not repaint below the first screen in some browsers, which left the lower page white.) */
+body.theme-dinner::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 45% at 50% -6%, rgb(233 185 73 / 30%) 0%, transparent 70%),
+    radial-gradient(28% 38% at 0% 42%, rgb(233 185 73 / 11%) 0%, transparent 70%),
+    radial-gradient(28% 38% at 100% 58%, rgb(233 185 73 / 11%) 0%, transparent 70%),
+    linear-gradient(180deg, #120b06 0%, #0b0705 50%, #0f0904 100%);
+}
+html:has(body.theme-dinner) { background: #0b0705; }
+
+.theme-dinner h1, .theme-dinner h2, .theme-dinner h3 { font-variation-settings: normal; letter-spacing: 0.03em; }
+.theme-dinner .topbar { border-bottom-color: rgb(233 185 73 / 25%); background: color-mix(in srgb, #0b0705 88%, transparent); }
+.theme-dinner .main-nav a.active, .theme-dinner .tabbar a.active { background: rgb(233 185 73 / 18%); color: var(--gold-title); }
+.theme-dinner .tabbar { background: rgb(15 9 4 / 93%); border-top-color: rgb(233 185 73 / 25%); }
+.theme-dinner .btn { border-color: rgb(233 185 73 / 38%); }
+.theme-dinner .btn:hover { background: rgb(233 185 73 / 14%); }
+.theme-dinner .btn.primary {
+  background-image: linear-gradient(180deg, #f8dd85 0%, #e9b949 55%, #c58a26 100%);
+  border-color: #c58a26; color: #1a0f05; font-weight: 700;
+  box-shadow: 0 6px 24px rgb(233 185 73 / 30%);
+}
+.theme-dinner .btn.primary:hover { filter: brightness(1.08); }
+.theme-dinner .btn.ghost { border-color: transparent; }
+.theme-dinner .card-plain, .theme-dinner .steps {
+  background: linear-gradient(180deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 1.5%));
+  border-color: rgb(233 185 73 / 30%);
+}
+.theme-dinner input, .theme-dinner select, .theme-dinner textarea { background: rgb(0 0 0 / 38%); border-color: rgb(233 185 73 / 28%); }
+.theme-dinner ::placeholder { color: #9d8a63; }
+.theme-dinner .band { background: linear-gradient(90deg, rgb(233 185 73 / 24%), rgb(233 185 73 / 7%)); }
+.theme-dinner .band-text h2 { font-family: var(--font-display); letter-spacing: 0.04em; }
+.theme-dinner .upload { background: rgb(233 185 73 / 6%); border-color: rgb(233 185 73 / 35%); }
+.theme-dinner .sticky-actions { background: rgb(15 9 4 / 92%); border-color: rgb(233 185 73 / 30%); }
+.theme-dinner .notice { background: rgb(233 185 73 / 10%); border-color: rgb(233 185 73 / 40%); }
+.theme-dinner .foot .script { font-family: var(--font-script); color: var(--gold-title); font-size: 2.1rem; }
+.theme-dinner .modal { background: #120b06; border: 1px solid rgb(233 185 73 / 35%); }
+.theme-dinner .logo-sub { color: var(--gold-title); }
+.theme-dinner .chip-btn.on { background: var(--gold); border-color: var(--gold); color: #1a0f05; }
+.theme-dinner progress { accent-color: var(--gold); }
+
+/* ------------------------------------------------------------ title lock-up */
+.dinner-hero { position: relative; text-align: center; padding: 1.6rem 1rem 0.2rem; }
+.star { position: absolute; width: 3.4rem; height: 3.4rem; filter: drop-shadow(0 0 12px rgb(233 185 73 / 70%)); opacity: 0.92; pointer-events: none; }
+.star.s1 { left: 1%; top: 0.5rem; transform: rotate(-14deg); }
+.star.s2 { right: 3%; top: 4.5rem; width: 2.2rem; height: 2.2rem; transform: rotate(12deg); }
+.dh-kicker { font: 700 0.75rem/1 var(--font-body); letter-spacing: 0.38em; text-transform: uppercase; color: var(--gold-title); }
+.dh-title { margin: 0.6rem 0 0; display: grid; justify-items: center; line-height: 0.95; font-family: 'Cinzel Decorative', var(--font-display); letter-spacing: 0; }
+.dh-gold {
+  background: linear-gradient(180deg, #fff1b8 0%, #f2c75c 34%, #c58a26 62%, #f6d77a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 16px rgb(233 185 73 / 32%));
+}
+.dh-big { font-weight: 900; font-size: clamp(2.7rem, 10vw, 6rem); text-transform: uppercase; letter-spacing: 0.01em; }
+.dh-and { font: 700 clamp(0.85rem, 2vw, 1.15rem) var(--font-display); letter-spacing: 0.55em; color: var(--gold-title); margin: 0.1rem 0 0.1rem 0.55em; text-transform: uppercase; }
+.dh-night { font: 400 clamp(2.4rem, 8vw, 4.8rem)/1 'Great Vibes', cursive; color: var(--red); text-shadow: 0 0 24px rgb(224 50 50 / 50%); transform: rotate(-7deg); margin: -0.5em 0 0 42%; }
+.dh-glow { margin: 0.4rem auto 0; display: inline-flex; gap: 0.9rem; align-items: center; font: 600 0.95rem var(--font-display); letter-spacing: 0.34em; text-transform: uppercase; }
+.dh-glow::before, .dh-glow::after { content: ''; width: 2.2rem; height: 1px; background: var(--gold); opacity: 0.7; }
+.dh-tagline { margin-top: 0.6rem; color: var(--muted); }
+.dinner-hero.compact { padding-top: 0.8rem; }
+.dinner-hero.compact .dh-big { font-size: clamp(1.9rem, 6vw, 3.2rem); }
+.dinner-hero.compact .dh-title { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.2em 0.5em; }
+.dinner-hero.compact .dh-and { margin: 0; letter-spacing: 0.3em; }
+.dinner-hero.compact .dh-night { margin: 0; transform: rotate(-4deg); font-size: clamp(1.8rem, 5vw, 2.8rem); }
+.dinner-hero.compact .star.s2 { display: none; }
+
+.dinner-h { font: 700 clamp(1.4rem, 3.5vw, 2rem)/1.2 'Cinzel Decorative', var(--font-display); background: linear-gradient(180deg, #fff1b8, #e9b949 60%, #c58a26); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ------------------------------------------------------------ ribbon, cards, details, tickets */
+.ribbon-wrap { display: flex; justify-content: center; filter: drop-shadow(0 8px 18px rgb(233 185 73 / 30%)); }
+.ribbon {
+  padding: 0.6rem 3rem; color: #140b04; text-align: center;
+  font: 800 italic clamp(1.15rem, 4vw, 1.9rem)/1.1 var(--font-body); text-transform: uppercase; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #f8dd85, #e9b949 50%, #c58a26);
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+}
+
+.d-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.25rem; align-items: stretch; }
+.d-card { display: grid; align-content: start; gap: 0.8rem; padding: 1.4rem; border-radius: 20px; border: 1px solid rgb(233 185 73 / 35%); background: linear-gradient(180deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 1.5%)); box-shadow: var(--shadow); }
+.d-card .dinner-h { font-size: 1.5rem; }
+.d-card.live { border-color: rgb(233 185 73 / 65%); box-shadow: 0 0 0 1px rgb(233 185 73 / 25%), 0 14px 44px rgb(233 185 73 / 14%); }
+.d-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.1rem; }
+.d-info > div { display: flex; gap: 0.9rem; align-items: flex-start; }
+.d-info .disc { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; flex: none; border-radius: 50%; background: linear-gradient(180deg, #f8dd85, #c58a26); color: #1a0f05; }
+.d-info h3 { font-size: 0.8rem; letter-spacing: 0.25em; text-transform: uppercase; color: var(--gold-title); margin-bottom: 0.2rem; }
+.d-info p { line-height: 1.4; }
+.tickets { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.ticket {
+  position: relative; display: grid; justify-items: center; gap: 0.35rem; padding: 1.3rem 1rem; text-align: center; border-radius: 12px;
+  background: linear-gradient(160deg, #1f1409, #0d0805); border: 1.5px solid #b98a2e;
+  -webkit-mask: radial-gradient(circle 0.65rem at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 0.65rem at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 0.65rem at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 0.65rem at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+.ticket .tier { padding: 0.15rem 1.1rem; border-radius: 4px; font: 800 1.1rem var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: #140b04; background: linear-gradient(180deg, #f8dd85, #e9b949); }
+.ticket.regular .tier { background: linear-gradient(180deg, #f0c970, #c58a26); }
+.ticket .price { font: 900 2rem/1 'Cinzel Decorative', var(--font-display); color: var(--gold-title); }
+.ticket small { color: var(--muted); }
+.phone-pill { display: inline-flex; padding: 0.55rem 1.2rem; border-radius: 999px; color: #140b04; text-decoration: none; font: 700 1.05rem var(--font-display); letter-spacing: 0.04em; background: linear-gradient(180deg, #f8dd85, #e9b949 60%, #c58a26); }
+.pills { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.d-note { display: flex; gap: 0.6rem; align-items: center; padding: 0.6rem 1rem; border: 1px solid rgb(233 185 73 / 45%); border-radius: 999px; font-size: 0.9rem; width: fit-content; max-width: 100%; }
+
+/* ------------------------------------------------------------ voting */
+.v-steps { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+.v-step { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid rgb(233 185 73 / 28%); color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.v-step b { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: rgb(233 185 73 / 18%); font-size: 0.78rem; }
+.v-step.on { color: #1a0f05; background: linear-gradient(180deg, #f8dd85, #e9b949); border-color: #c58a26; }
+.v-step.on b { background: rgb(0 0 0 / 18%); }
+.v-step.done { color: var(--gold-title); }
+.verify { max-width: 34rem; margin: 0 auto; width: 100%; }
+.verify form { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; }
+.awards-list { display: grid; gap: 0.4rem; }
+.award { display: grid; gap: 1rem; padding: 1.6rem 0 1rem; border-top: 1px solid rgb(233 185 73 / 22%); }
+.award:first-child { border-top: 0; }
+.award-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.award-head h2 { font: 700 clamp(1.15rem, 3.2vw, 1.6rem)/1.2 'Cinzel Decorative', var(--font-display); color: var(--gold-title); }
+.award-head span { font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.nominees { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.1rem; }
+.nominee {
+  position: relative; display: grid; padding: 0; overflow: hidden; text-align: center; cursor: pointer; color: var(--ink); font: inherit;
+  border: 2px solid rgb(233 185 73 / 22%); border-radius: 18px; background: #120b06;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.nominee:hover { border-color: rgb(233 185 73 / 60%); transform: translateY(-2px); }
+.nominee img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; background: #1d130a; }
+.nominee .name { padding: 0.8rem 0.6rem 1rem; font: 600 1rem/1.25 var(--font-display); letter-spacing: 0.02em; }
+.nominee .tick { position: absolute; top: 0.6rem; right: 0.6rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: linear-gradient(180deg, #f8dd85, #c58a26); color: #1a0f05; opacity: 0; transform: scale(0.6); transition: 0.18s ease; }
+.nominee.on { border-color: #f2c75c; box-shadow: 0 0 0 3px rgb(242 199 92 / 35%), 0 14px 44px rgb(233 185 73 / 32%); transform: translateY(-3px); }
+.nominee.on .tick { opacity: 1; transform: scale(1); }
+.nominee.on .name { color: var(--gold-title); }
+.nominee:focus-visible { outline: 3px solid #f2c75c; outline-offset: 3px; }
+.vote-bar { position: sticky; bottom: 0.9rem; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem; border-radius: 18px; background: rgb(15 9 4 / 94%); border: 1px solid rgb(233 185 73 / 45%); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
+.vote-bar strong { color: var(--gold-title); }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.review-list li { display: flex; gap: 0.8rem; align-items: center; padding: 0.5rem; border: 1px solid rgb(233 185 73 / 25%); border-radius: 12px; }
+.review-list img { width: 3.2rem; height: 3.2rem; border-radius: 50%; object-fit: cover; }
+.review-list small { display: block; color: var(--muted); }
+.review-list .skipped { opacity: 0.6; }
+
+.thanks { position: relative; display: grid; justify-items: center; gap: 0.9rem; text-align: center; padding: 2.6rem 1.2rem 2rem; border-radius: 24px; border: 1px solid rgb(233 185 73 / 45%); background: radial-gradient(70% 90% at 50% 0%, rgb(233 185 73 / 18%), transparent 70%), rgb(255 255 255 / 2%); }
+.thanks .star.s0 { position: static; width: 3rem; height: 3rem; }
+.thanks h2 { font: 900 clamp(1.7rem, 5vw, 2.6rem)/1.15 'Cinzel Decorative', var(--font-display); background: linear-gradient(180deg, #fff1b8, #e9b949 60%, #c58a26); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.thanks-body { max-width: 32rem; color: var(--ink); }
+
+/* ------------------------------------------------------------ admin: awards & voters (normal theme) */
+.admin-tabs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.admin-tabs a { padding: 0.45rem 1rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted); border: 1.5px solid var(--line); background: var(--surface); }
+.admin-tabs a.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (prefers-color-scheme: dark) { .admin-tabs a.active { background: var(--gold); border-color: var(--gold); color: #0b1633; } }
+.bar-row { display: grid; grid-template-columns: 3rem 1fr auto; gap: 0.8rem; align-items: center; }
+.bar-row img { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+.bar-row .bar-who { display: grid; gap: 0.3rem; min-width: 0; }
+.bar { height: 0.7rem; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
+.bar-row.lead .bar > span { background: var(--ok); }
+.bar-row b { font: 600 1.3rem var(--font-display); min-width: 2ch; text-align: right; }
+.voter-tools { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.voter-tools input[type='search'] { width: 14rem; }
+.badge.vs-voted { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.badge.vs-verified { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.cell-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.tier-buttons { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.tier-buttons .btn.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
+.flag { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 99px; font-size: 0.7rem; font-weight: 700; background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+
+@media (max-width: 48rem) {
+  .tickets { grid-template-columns: 1fr; }
+  .verify form { grid-template-columns: 1fr; }
+  .nominees { grid-template-columns: repeat(2, 1fr); gap: 0.8rem; }
+  .nominee .name { font-size: 0.9rem; padding: 0.6rem 0.4rem 0.8rem; }
+  .dh-night { margin-left: 30%; }
+  .vote-bar { bottom: 4.7rem; }
+  .star.s1 { width: 2.4rem; height: 2.4rem; }
+}
+
+.center-text { text-align: center; }
+.d-card .band-icon { width: 2.8rem; height: 2.8rem; }

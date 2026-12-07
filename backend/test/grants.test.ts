@@ -10,6 +10,8 @@ const OPEN: Settings = {
   adminEmails: ['boss@example.org', 'second@example.org'],
   grantOpens: null,
   grantCloses: null,
+  votingOpens: null,
+  votingCloses: null,
   remindersConfigured: false,
 };
 
@@ -88,19 +90,18 @@ const complete = (file: unknown) => ({
   yearsInBusiness: 3,
   customerCount: 140,
   customerNotes: 'Mostly repeat office customers',
-  selfRating: 4,
   teamSize: 5,
   monthlyRevenue: '800,000',
   capacity: 'We can serve 300 plates a day from our current kitchen.',
   progress: 'Customers doubled in the last 12 months.',
   expansion: 'Buy a second oven and rent a bigger kitchen.',
-  amountRequested: 1_500_000,
   fundUse: 'Equipment and three months of rent.',
   references: [
     { name: 'Mr Bello', contact: '0801 111 1111', relationship: 'Office customer' },
     { name: 'Mrs Eze', contact: 'eze@example.org', relationship: 'Event client' },
   ],
   videoUrl: 'https://youtu.be/abc123',
+  moreVideos: [{ url: 'https://youtu.be/products', label: 'Our products' }],
   files: [file],
   confirmed: true,
   submit: true,
@@ -108,7 +109,9 @@ const complete = (file: unknown) => ({
 
 describe('application window', () => {
   it('is open when no dates are set, and reports who is an admin', async () => {
-    expect((await call('GET', '/grants/config')).json).toMatchObject({ window: 'open', isAdmin: false, minYears: 1, maxUploadMb: 25 });
+    const cfg = (await call('GET', '/grants/config')).json;
+    expect(cfg).toMatchObject({ window: 'open', isAdmin: false, maxUploadMb: 25 });
+    expect(cfg).not.toHaveProperty('minYears'); // the trading-history check is a reviewer matter, never advertised
     expect((await boss('GET', '/grants/config')).json.isAdmin).toBe(true);
   });
 
@@ -156,16 +159,46 @@ describe('applying', () => {
   it('lists everything still missing when submitting an incomplete application', async () => {
     const r = await call('PUT', '/grants/mine', { body: { businessName: 'Half done', submit: true } });
     expect(r.status).toBe(400);
-    for (const word of ['phone number', 'video link', 'proposal document', 'customer references', 'amount requested']) {
+    for (const word of ['phone number', 'main video', 'proposal document', 'customer references', 'years you have been']) {
       expect(r.json.error).toContain(word);
     }
+    expect(r.json.error).not.toContain('amount');
   });
 
-  it('only accepts businesses that are already trading', async () => {
+  it('does not turn applicants away for being new: that is left to the reviewers', async () => {
     const file = await upload();
     const r = await call('PUT', '/grants/mine', { body: { ...complete(file), yearsInBusiness: 0.4 } });
+    expect(r.status).toBe(200);
+    expect(r.json.application.status).toBe('submitted');
+    // the figure is simply there for the reviewers to weigh
+    expect((await boss('GET', '/admin/grants')).json.grants[0].yearsInBusiness).toBe(0.4);
+  });
+
+  it('still needs the years figure itself', async () => {
+    const file = await upload();
+    const { yearsInBusiness: _omit, ...without } = complete(file);
+    const r = await call('PUT', '/grants/mine', { body: without });
     expect(r.status).toBe(400);
-    expect(r.json.error).toContain('not just starting');
+    expect(r.json.error).toContain('years you have been');
+  });
+
+  it('takes a main video plus up to four extra ones, each a real web link', async () => {
+    const file = await upload();
+    const ok = await call('PUT', '/grants/mine', { body: { ...complete(file), moreVideos: [
+      { url: 'https://youtu.be/p', label: 'Products' }, { url: 'https://drive.google.com/x', label: 'Location' },
+      { url: '', label: 'ignored blank row' },
+    ] } });
+    expect(ok.status).toBe(200);
+    expect(ok.json.application.moreVideos).toEqual([
+      { url: 'https://youtu.be/p', label: 'Products' }, { url: 'https://drive.google.com/x', label: 'Location' },
+    ]);
+    const five = Array.from({ length: 5 }, (_, i) => ({ url: `https://youtu.be/${i}`, label: '' }));
+    expect((await call('PUT', '/grants/mine', { body: { moreVideos: five } })).status).toBe(400);
+    expect((await call('PUT', '/grants/mine', { body: { moreVideos: [{ url: 'javascript:alert(1)', label: '' }] } })).status).toBe(400);
+    // reviewers see all of them
+    const d = (await boss('GET', '/admin/grants/applicant-1')).json.application;
+    expect(d.videoUrl).toBe('https://youtu.be/abc123');
+    expect(d.moreVideos).toHaveLength(2);
   });
 
   it('submits a complete application, then keeps it editable until review starts', async () => {
@@ -220,7 +253,6 @@ describe('applying', () => {
     expect((await call('PUT', '/grants/mine', { body: { videoUrl: 'javascript:alert(1)' } })).status).toBe(400);
     expect((await call('PUT', '/grants/mine', { body: { videoUrl: 'not a url' } })).status).toBe(400);
     expect((await call('PUT', '/grants/mine', { body: { description: 'x'.repeat(2001) } })).status).toBe(400);
-    expect((await call('PUT', '/grants/mine', { body: { selfRating: 9 } })).status).toBe(400);
   });
 });
 
@@ -287,3 +319,30 @@ describe('review and scoring', () => {
     expect(r.status).toBe(200);
   });
 });
+
+describe('grant tiers (100k / 70k / 50k)', () => {
+  async function submittedApp() {
+    const file = await upload();
+    await call('PUT', '/grants/mine', { body: complete(file) });
+  }
+
+  it('lets the panel assign a tier, keeps it hidden from the applicant, and validates it', async () => {
+    await submittedApp();
+    const r = await boss('PATCH', '/admin/grants/applicant-1', { tier: 70000 });
+    expect(r.status).toBe(200);
+    expect(r.json.application).toMatchObject({ tier: 70000, status: 'submitted' }); // tier alone leaves the decision untouched
+    expect((await boss('GET', '/admin/grants')).json.grants[0].tier).toBe(70000);
+
+    const both = await boss('PATCH', '/admin/grants/applicant-1', { status: 'selected', tier: 100000 });
+    expect(both.json.application).toMatchObject({ status: 'selected', tier: 100000 });
+    expect((await boss('PATCH', '/admin/grants/applicant-1', { tier: null })).json.application.tier).toBeNull();
+
+    expect((await boss('PATCH', '/admin/grants/applicant-1', { tier: 90000 })).status).toBe(400);
+    expect((await boss('PATCH', '/admin/grants/applicant-1', {})).status).toBe(400);
+
+    await boss('PATCH', '/admin/grants/applicant-1', { tier: 50000 });
+    const mine = (await call('GET', '/grants/mine')).json.application;
+    expect(JSON.stringify(mine)).not.toMatch(/tier|50000|70000|100000/);
+  });
+});
+

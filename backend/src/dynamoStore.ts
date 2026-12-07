@@ -6,9 +6,10 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  TransactWriteCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { Store } from './store.js';
-import type { GrantApplication, GrantReview, Gratitude, Profile, Step, Vision } from './types.js';
+import type { Ballot, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
 
 /**
  * Single-table design
@@ -20,10 +21,14 @@ import type { GrantApplication, GrantReview, Gratitude, Profile, Step, Vision } 
  *   USER#<id>     PROFILE                    Settings (reminder frequency)
  *   USER#<id>     GRANT                      Business grant application (one per member)
  *   USER#<id>     GRANTREVIEW#<reviewerId>   A reviewer's scores for that application
+ *   USER#<id>     VOTER                      The phone number this account verified with (awards voting)
+ *   USER#<id>     BALLOT                     This account's submitted awards ballot
+ *   VOTERS        PHONE#<+234...>            Voters' list entry: the church group chat's numbers
  *
  *   GSI1 (sparse)
  *   GSI1PK = "SHARED",   GSI1SK = <updatedAt>#<visionId>   -> Community feed (visions shared with the church)
  *   GSI1PK = "GRANTAPP", GSI1SK = <submittedAt>#<userId>   -> every submitted grant application
+ *   GSI1PK = "BALLOT",   GSI1SK = <submittedAt>#<userId>   -> every awards ballot
  *
  * IDs are time-sortable, so a Query on a partition returns items oldest-first.
  */
@@ -34,6 +39,11 @@ const stepSk = (visionId: string, stepId: string) => `STEP#${visionId}#${stepId}
 const gratitudeSk = (id: string) => `GRATITUDE#${id}`;
 const PROFILE_SK = 'PROFILE';
 const GRANT_SK = 'GRANT';
+const VOTERS_PK = 'VOTERS';
+const voterSk = (phone: string) => `PHONE#${phone}`;
+const VOTER_LINK_SK = 'VOTER';
+const BALLOT_SK = 'BALLOT';
+const errName = (e: unknown) => (e as { name?: string }).name;
 const grantReviewSk = (reviewerId: string) => `GRANTREVIEW#${reviewerId}`;
 
 const KEY_FIELDS = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'entity'] as const;
@@ -57,7 +67,7 @@ export function createDynamoStore(tableName: string, client?: DynamoDBDocumentCl
       marshallOptions: { removeUndefinedValues: true },
     });
 
-  async function queryAll(userId: string, skPrefix: string): Promise<Record<string, unknown>[]> {
+  async function queryPartition(pk: string, skPrefix: string): Promise<Record<string, unknown>[]> {
     const items: Record<string, unknown>[] = [];
     let startKey: Record<string, unknown> | undefined;
     do {
@@ -65,7 +75,28 @@ export function createDynamoStore(tableName: string, client?: DynamoDBDocumentCl
         new QueryCommand({
           TableName: tableName,
           KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
-          ExpressionAttributeValues: { ':pk': userPk(userId), ':sk': skPrefix },
+          ExpressionAttributeValues: { ':pk': pk, ':sk': skPrefix },
+          ExclusiveStartKey: startKey,
+        }),
+      );
+      items.push(...((res.Items ?? []) as Record<string, unknown>[]));
+      startKey = res.LastEvaluatedKey;
+    } while (startKey);
+    return items;
+  }
+
+  const queryAll = (userId: string, skPrefix: string) => queryPartition(userPk(userId), skPrefix);
+
+  async function queryIndex(gsi1pk: string): Promise<Record<string, unknown>[]> {
+    const items: Record<string, unknown>[] = [];
+    let startKey: Record<string, unknown> | undefined;
+    do {
+      const res = await doc.send(
+        new QueryCommand({
+          TableName: tableName,
+          IndexName: 'GSI1',
+          KeyConditionExpression: 'GSI1PK = :pk',
+          ExpressionAttributeValues: { ':pk': gsi1pk },
           ExclusiveStartKey: startKey,
         }),
       );
@@ -230,6 +261,185 @@ export function createDynamoStore(tableName: string, client?: DynamoDBDocumentCl
           Item: { ...review, PK: userPk(review.applicantId), SK: grantReviewSk(review.reviewerId), entity: 'GRANTREVIEW' },
         }),
       );
+    },
+
+    // ---------------------------------------------------------------- awards voting
+
+    async importVoters(list) {
+      let added = 0;
+      let existing = 0;
+      for (const v of list) {
+        try {
+          await doc.send(
+            new PutCommand({
+              TableName: tableName,
+              Item: { PK: VOTERS_PK, SK: voterSk(v.phone), entity: 'VOTER', phone: v.phone, name: v.name, addedAt: new Date().toISOString() },
+              ConditionExpression: 'attribute_not_exists(PK)',
+            }),
+          );
+          added++;
+        } catch (err) {
+          if (errName(err) !== 'ConditionalCheckFailedException') throw err;
+          existing++;
+        }
+      }
+      return { added, existing };
+    },
+
+    async listVoters() {
+      const items = await queryPartition(VOTERS_PK, 'PHONE#');
+      return items.map((i) => strip<Voter>(i)).sort((a, b) => a.phone.localeCompare(b.phone));
+    },
+
+    async getVoter(phone) {
+      const item = await getItem(VOTERS_PK, voterSk(phone));
+      return item ? strip<Voter>(item) : null;
+    },
+
+    async deleteVoter(phone) {
+      const v = await getItem(VOTERS_PK, voterSk(phone));
+      if (v?.claimedBy) {
+        await doc.send(new DeleteCommand({ TableName: tableName, Key: { PK: userPk(String(v.claimedBy)), SK: VOTER_LINK_SK } }));
+      }
+      await doc.send(new DeleteCommand({ TableName: tableName, Key: { PK: VOTERS_PK, SK: voterSk(phone) } }));
+    },
+
+    async getVoterLink(userId) {
+      const item = await getItem(userPk(userId), VOTER_LINK_SK);
+      return item ? String(item.phone) : null;
+    },
+
+    async claimVoter(userId, who, phone) {
+      const voter = await getItem(VOTERS_PK, voterSk(phone));
+      if (!voter) return 'unknown';
+      const link = await getItem(userPk(userId), VOTER_LINK_SK);
+      if (link && link.phone !== phone) return 'linked-elsewhere';
+      if (voter.claimedBy && voter.claimedBy !== userId) return 'taken';
+      const t = new Date().toISOString();
+      try {
+        await doc.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                Update: {
+                  TableName: tableName,
+                  Key: { PK: VOTERS_PK, SK: voterSk(phone) },
+                  UpdateExpression: 'SET claimedBy = :u, claimedName = :n, claimedEmail = :e, claimedAt = if_not_exists(claimedAt, :t)',
+                  // Another account may have claimed it a moment ago: only one wins.
+                  ConditionExpression: 'attribute_exists(PK) AND (attribute_not_exists(claimedBy) OR claimedBy = :u)',
+                  ExpressionAttributeValues: { ':u': userId, ':n': who.name, ':e': who.email, ':t': t },
+                },
+              },
+              {
+                Put: {
+                  TableName: tableName,
+                  Item: { PK: userPk(userId), SK: VOTER_LINK_SK, entity: 'VOTERLINK', phone, claimedAt: t },
+                },
+              },
+            ],
+          }),
+        );
+        return 'ok';
+      } catch (err) {
+        if (errName(err) === 'TransactionCanceledException') return 'taken';
+        throw err;
+      }
+    },
+
+    async releaseVoter(phone) {
+      const voter = await getItem(VOTERS_PK, voterSk(phone));
+      if (!voter) return true;
+      if (voter.votedAt) return false;
+      if (!voter.claimedBy) return true;
+      try {
+        await doc.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                Update: {
+                  TableName: tableName,
+                  Key: { PK: VOTERS_PK, SK: voterSk(phone) },
+                  UpdateExpression: 'REMOVE claimedBy, claimedName, claimedEmail, claimedAt',
+                  ConditionExpression: 'attribute_not_exists(votedAt)',
+                },
+              },
+              { Delete: { TableName: tableName, Key: { PK: userPk(String(voter.claimedBy)), SK: VOTER_LINK_SK } } },
+            ],
+          }),
+        );
+        return true;
+      } catch (err) {
+        if (errName(err) === 'TransactionCanceledException') return false; // voted in the meantime
+        throw err;
+      }
+    },
+
+    async submitBallot(b) {
+      const link = await getItem(userPk(b.userId), VOTER_LINK_SK);
+      if (!link) return 'not-verified';
+      const phone = String(link.phone);
+      try {
+        await doc.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                // The number must be this account's, and unused. Marks it used...
+                Update: {
+                  TableName: tableName,
+                  Key: { PK: VOTERS_PK, SK: voterSk(phone) },
+                  UpdateExpression: 'SET votedAt = :t',
+                  ConditionExpression: 'claimedBy = :u AND attribute_not_exists(votedAt)',
+                  ExpressionAttributeValues: { ':u': b.userId, ':t': b.submittedAt },
+                },
+              },
+              {
+                // ...and records the ballot, in the same all-or-nothing step.
+                Put: {
+                  TableName: tableName,
+                  Item: {
+                    ...b,
+                    phone,
+                    PK: userPk(b.userId),
+                    SK: BALLOT_SK,
+                    entity: 'BALLOT',
+                    GSI1PK: 'BALLOT',
+                    GSI1SK: `${b.submittedAt}#${b.userId}`,
+                  },
+                  ConditionExpression: 'attribute_not_exists(PK)',
+                },
+              },
+            ],
+          }),
+        );
+        return 'ok';
+      } catch (err) {
+        if (errName(err) !== 'TransactionCanceledException') throw err;
+        const voter = await getItem(VOTERS_PK, voterSk(phone));
+        return voter?.votedAt ? 'already-voted' : 'not-verified';
+      }
+    },
+
+    async getBallot(userId) {
+      const item = await getItem(userPk(userId), BALLOT_SK);
+      return item ? strip<Ballot>(item) : null;
+    },
+
+    async listBallots() {
+      return (await queryIndex('BALLOT')).map((i) => strip<Ballot>(i)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+    },
+
+    async voidBallot(phone) {
+      const voter = await getItem(VOTERS_PK, voterSk(phone));
+      if (!voter?.votedAt || !voter.claimedBy) return false;
+      await doc.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            { Update: { TableName: tableName, Key: { PK: VOTERS_PK, SK: voterSk(phone) }, UpdateExpression: 'REMOVE votedAt' } },
+            { Delete: { TableName: tableName, Key: { PK: userPk(String(voter.claimedBy)), SK: BALLOT_SK } } },
+          ],
+        }),
+      );
+      return true;
     },
 
     async listShared(limit) {

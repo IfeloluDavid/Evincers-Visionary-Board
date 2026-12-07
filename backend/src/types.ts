@@ -101,6 +101,16 @@ export interface GrantReference {
   relationship: string;
 }
 
+/** The three grant amounts (naira). The panel decides who receives which. */
+export const GRANT_TIERS = [100_000, 70_000, 50_000] as const;
+export type GrantTier = (typeof GRANT_TIERS)[number];
+
+export interface GrantVideo {
+  url: string;
+  /** e.g. "Our products", "The workshop". Optional. */
+  label: string;
+}
+
 export interface GrantFile {
   key: string;
   name: string;
@@ -121,8 +131,6 @@ export interface GrantApplication {
   yearsInBusiness: number | null;
   customerCount: number | null;
   customerNotes: string;
-  /** Applicant's own rating of how customers see the business, 1-5. */
-  selfRating: number | null;
   teamSize: number | null;
   monthlyRevenue: string;
   /** "Display your capacity". */
@@ -131,13 +139,17 @@ export interface GrantApplication {
   progress: string;
   /** Expansion plans. */
   expansion: string;
-  amountRequested: number | null;
   fundUse: string;
   references: GrantReference[];
+  /** The main video: the owner speaking to camera and telling the business story. */
   videoUrl: string;
+  /** Optional extra videos: products, process, location... */
+  moreVideos: GrantVideo[];
   files: GrantFile[];
   confirmed: boolean;
   status: GrantStatus;
+  /** Set by the panel. Never shown to applicants. */
+  tier: GrantTier | null;
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
@@ -151,3 +163,31 @@ export interface GrantReview {
   notes: string;
   updatedAt: string;
 }
+
+// ------------------------------------------------------------------------ awards voting
+
+/** One entry on the voters' list (the church group chat's phone numbers). */
+export interface Voter {
+  /** Canonical +234... form. */
+  phone: string;
+  name: string;
+  addedAt: string;
+  /** Set when a member verifies with this number. */
+  claimedBy?: string;
+  claimedName?: string;
+  claimedEmail?: string;
+  claimedAt?: string;
+  /** Set when their votes are submitted. A number can only vote once. */
+  votedAt?: string;
+}
+
+export interface Ballot {
+  userId: string;
+  phone: string;
+  /** categoryId -> nomineeId. Categories left out were skipped. */
+  choices: Record<string, string>;
+  submittedAt: string;
+}
+
+export type VoterClaim = 'ok' | 'unknown' | 'taken' | 'linked-elsewhere';
+export type BallotResult = 'ok' | 'not-verified' | 'already-voted';

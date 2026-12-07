@@ -39,6 +39,7 @@ data "aws_iam_policy_document" "api_data" {
     actions = [
       "dynamodb:GetItem",
       "dynamodb:PutItem",
+      "dynamodb:UpdateItem", # voting: all-or-nothing claim and ballot transactions
       "dynamodb:DeleteItem",
       "dynamodb:Query",
       "dynamodb:BatchWriteItem",
@@ -86,6 +87,8 @@ resource "aws_lambda_function" "api" {
       ADMIN_EMAILS      = var.admin_emails
       GRANT_OPENS       = var.grant_opens
       GRANT_CLOSES      = var.grant_closes
+      VOTING_OPENS      = var.voting_opens
+      VOTING_CLOSES     = var.voting_closes
     }
   }
 
@@ -121,6 +124,14 @@ locals {
     "GET /admin/grants/{userId}",
     "PUT /admin/grants/{userId}/review",
     "PATCH /admin/grants/{userId}",
+    "GET /awards",
+    "POST /awards/verify",
+    "POST /awards/vote",
+    "GET /admin/awards",
+    "GET /admin/voters",
+    "POST /admin/voters",
+    "PATCH /admin/voters/{phone}",
+    "DELETE /admin/voters/{phone}",
   ]
 }
 

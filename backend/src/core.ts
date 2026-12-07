@@ -10,7 +10,18 @@ export interface Settings {
   /** ISO timestamps bounding the grant application window (null = unbounded). */
   grantOpens: string | null;
   grantCloses: string | null;
+  /** ISO timestamps bounding awards voting (null = unbounded). */
+  votingOpens: string | null;
+  votingCloses: string | null;
   remindersConfigured: boolean;
+}
+
+export type Window = 'upcoming' | 'open' | 'closed';
+
+export function windowState(opens: string | null, closes: string | null, at: Date): Window {
+  if (opens && at < new Date(opens)) return 'upcoming';
+  if (closes && at > new Date(closes)) return 'closed';
+  return 'open';
 }
 
 export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings {
@@ -19,6 +30,8 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     adminEmails: (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
     grantOpens: iso(env.GRANT_OPENS),
     grantCloses: iso(env.GRANT_CLOSES),
+    votingOpens: iso(env.VOTING_OPENS),
+    votingCloses: iso(env.VOTING_CLOSES),
     remindersConfigured: env.REMINDERS_ENABLED === 'true',
   };
 }

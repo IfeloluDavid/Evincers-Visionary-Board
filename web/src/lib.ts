@@ -66,8 +66,16 @@ export function greeting(now = new Date()): string {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-/** The dinner and awards night. Grants are announced and awards presented on this day. */
-export const EVENT = { name: 'Dinner & Awards Night', date: '2026-12-20' } as const;
+/** The dinner and awards night. Details are from the official flyers. */
+export const EVENT = {
+  name: 'Dinner & Awards Night',
+  date: '2026-12-20',
+  time: '4PM to 10PM',
+  venue: ['RCCG Rhema Chapel', 'No 4, Righteousness Road,', 'Canaan Land, Redemption City'],
+  dressCode: 'Corporate Chic',
+  tickets: { regular: 10_000, vip: 15_000 },
+  enquiries: ['0901 358 3779', '0905 619 8491'],
+} as const;
 
 export const money = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString());
 

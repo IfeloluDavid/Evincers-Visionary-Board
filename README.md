@@ -183,31 +183,55 @@ To develop the UI against your real deployed backend instead, run `scripts/dev-c
 
 Tests and checks: `cd backend && npm test && npm run typecheck`, `cd web && npm run build`.
 
-## Dinner & Awards: Business Grant
+## Dinner & Awards Night
 
-The **Events** page (and a countdown to the dinner) hosts the business grant. Members apply in the app; a small group
-of administrators reviews and scores the applications.
+The **Events** page (countdown, venue, dress code, tickets from the flyer) hosts the business grant and the awards
+voting. These pages wear the flyer's black-and-gold look; the rest of the app keeps the Vision Board look. When members
+finish voting or applying they are taken back to their Vision Board.
 
-**Applicants** give their business details, years trading, customer base and rating, capacity, progress and expansion
-plans, two or more customer references, a video link and a proposal, plus bookkeeping records if they have them.
-Businesses must have been trading for at least a year. Documents go straight to a **private** S3 bucket through a
-short-lived signed upload (PDF, Word, Excel, CSV or image, up to 25 MB each); nobody but administrators can open them.
-An application can be edited until the deadline or until a reviewer starts a decision.
+### Awards voting
+Five awards, 13 nominees with photos (`web/public/nominees/<id>.jpg`; names and categories live in
+`backend/src/awards.ts`). Members pick one nominee per award (any may be skipped), review, and submit once.
 
-**Administrators** (the *Review* link) see every submitted application, score it 0-10 on five criteria (capacity,
-progress, expansion, customer base, customer feedback), add private notes, then shortlist / select / decline.
-Scores are averaged across reviewers, and the list exports to CSV. **Applicants never see these decisions**: their view
-always says "submitted", so the winners can be announced at the event.
+**Who can vote:** only people on the **voters' list**, which is the church group chat's phone numbers. An administrator
+pastes the numbers (any format: `0901 234 5678`, `+234 901 234 5678`, with or without names) under *Awards & voters*.
+To vote, a signed-in member enters their number:
+- it must be on the list, and is then tied to their account (one number per account, one account per number);
+- once the votes are submitted the number is marked **used** and can never vote again;
+- both steps are all-or-nothing database transactions, so two people cannot claim one number or vote twice, even at the same instant.
 
+Administrators see turnout, results with photos, and every number's status (not verified / verified / voted, and which
+account verified it). They can *free* a number someone verified by mistake, *void* a ballot so a person can vote again,
+and export the people who have not yet voted so they can be chased on WhatsApp. Members never see results.
+
+### Business grant
+Members apply in the app; administrators review and score.
+
+**Applicants** give their business details, years in business, customers, capacity, progress, expansion plans, what the
+grant would be used for, two or more customer references, **a main video** (the owner speaking to camera about the
+business) plus up to four optional extra videos (products, process, location...), a proposal and optional bookkeeping
+records. There is no amount to request: the grant comes in three tiers (₦100,000, ₦70,000, ₦50,000) and the panel decides.
+Documents go straight to a **private** S3 bucket through a short-lived signed upload (PDF, Word, Excel, CSV or image, up
+to 25 MB each); only administrators can open them. An application can be edited until the deadline, or until a reviewer
+starts a decision.
+
+**Administrators** see every submitted application, score it 0-10 on five criteria (capacity, progress, expansion,
+customer base, customer feedback), add private notes, assign a tier, and shortlist / select / decline. Scores are
+averaged across reviewers and the list exports to CSV. Whether a business has been trading long enough is a reviewer
+judgement: applicants are never shown a rule, and reviewers just see a quiet "New" flag on anything under a year.
+**Applicants never see decisions or tiers**: their view always says "submitted".
+
+### Settings
 Set these as GitHub repository variables (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
-| `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review. They must sign up in the app and confirm their email. |
-| `GRANT_OPENS` | `2026-12-08T08:00:00+01:00` | Optional. When applications open. Empty = already open. |
-| `GRANT_CLOSES` | `2026-12-14T23:59:00+01:00` | Optional. Deadline. Empty = no deadline. |
+| `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
+| `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-14T23:59:00+01:00` | Optional. Grant application window. Empty = open / no deadline. |
+| `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-20T12:00:00+01:00` | Optional. Voting window. Empty = open / no end. |
 
-Local development: `npm run dev:api` serves a fake S3; sign in to the dev app as `admin@example.org` to try the review screens.
+Local development: `npm run dev:api` serves a fake S3 and the app signs in as anyone; sign in as `admin@example.org` to try
+the admin screens.
 
 ## Email reminders
 

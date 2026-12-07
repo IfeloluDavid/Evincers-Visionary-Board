@@ -2,10 +2,16 @@ import { Download, ExternalLink, FileText } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
+import AdminNav from '../components/AdminNav';
 import { useJourney } from '../JourneyContext';
 import { formatDateTime, money } from '../lib';
 import { useToast } from '../Toast';
-import { GRANT_CRITERIA, type AdminGrantDetail, type AdminGrantRow, type GrantCriterion, type GrantStatus } from '../types';
+import { GRANT_CRITERIA, GRANT_TIERS, type AdminGrantDetail, type AdminGrantRow, type GrantCriterion, type GrantStatus, type GrantTier } from '../types';
+
+/** Reviewers are quietly reminded when a business has been trading for less than a year. Applicants are never told. */
+const MIN_YEARS = 1;
+const isNew = (years: number | null) => years !== null && years < MIN_YEARS;
+const tierLabel = (t: GrantTier | null) => (t ? `₦${money(t)}` : '');
 
 const STATUS_LABEL: Record<GrantStatus, string> = {
   draft: 'Draft',
@@ -43,8 +49,8 @@ function Denied() {
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 function exportCsv(rows: AdminGrantRow[]) {
-  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Self rating (1-5)', 'Amount requested', 'Reviews', 'Average score', 'Status'];
-  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.selfRating, r.amountRequested, r.reviewCount, r.averageScore, STATUS_LABEL[r.status]].map(csvCell).join(','));
+  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Reviews', 'Average score', 'Status', 'Tier (naira)'];
+  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.reviewCount, r.averageScore, STATUS_LABEL[r.status], r.tier ?? ''].map(csvCell).join(','));
   const blob = new Blob(['﻿' + [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -88,6 +94,7 @@ export default function AdminGrants() {
         <h1 className="script-title">Grant <span>Applications</span></h1>
         <p className="muted">Read, score and shortlist. Applicants cannot see any decision until you announce it.</p>
       </header>
+      <AdminNav />
 
       {error && <p className="error banner" role="alert">{error}</p>}
 
@@ -122,7 +129,7 @@ export default function AdminGrants() {
           <table className="table">
             <thead>
               <tr>
-                <th>Business</th><th>Years</th><th>Customers</th><th>Requested</th><th>Avg score</th><th>Mine</th><th>Status</th>
+                <th>Business</th><th>Years</th><th>Customers</th><th>Tier</th><th>Avg score</th><th>Mine</th><th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -132,9 +139,9 @@ export default function AdminGrants() {
                     <Link to={`/admin/grants/${encodeURIComponent(r.userId)}`}><strong>{r.businessName || '(unnamed)'}</strong></Link>
                     <small className="muted">{r.applicantName} · {r.sector || 'no sector'}</small>
                   </td>
-                  <td>{r.yearsInBusiness ?? ''}</td>
+                  <td>{r.yearsInBusiness ?? ''}{isNew(r.yearsInBusiness) && <span className="flag" title="Less than a year trading">New</span>}</td>
                   <td>{money(r.customerCount)}</td>
-                  <td>{money(r.amountRequested)}</td>
+                  <td>{r.tier ? tierLabel(r.tier) : <span className="muted">–</span>}</td>
                   <td>{r.averageScore == null ? <span className="muted">unscored</span> : <><b>{r.averageScore}</b><small className="muted"> / {max} ({r.reviewCount})</small></>}</td>
                   <td>{r.myScore ?? <span className="muted">–</span>}</td>
                   <td><span className={`badge st-${r.status}`}>{STATUS_LABEL[r.status]}</span></td>
@@ -207,8 +214,18 @@ export function AdminGrantDetailPage() {
 
   async function setStatus(status: GrantStatus) {
     try {
-      await api.adminSetStatus(userId, status);
+      await api.adminSetStatus(userId, { status });
       toast({ kind: 'info', title: `Marked as ${STATUS_LABEL[status].toLowerCase()}` });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function setTier(tier: GrantTier | null) {
+    try {
+      await api.adminSetStatus(userId, { tier });
+      toast({ kind: 'info', title: tier ? `Tier set to ₦${money(tier)}` : 'Tier cleared' });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -217,6 +234,7 @@ export function AdminGrantDetailPage() {
 
   return (
     <article className="admin-detail">
+      <AdminNav />
       <Link to="/admin/grants" className="back">← All applications</Link>
       <header className="page-head">
         <h1 className="vision-title">{a.businessName || '(unnamed business)'}</h1>
@@ -228,12 +246,11 @@ export function AdminGrantDetailPage() {
       <div className="detail-grid">
         <div className="stack-lg">
           <section className="facts" aria-label="Key facts">
-            <div><span>Years in business</span><strong>{a.yearsInBusiness}</strong></div>
+            <div><span>Years in business</span><strong>{a.yearsInBusiness}{isNew(a.yearsInBusiness) && <span className="flag" title="Less than a year trading">New</span>}</strong></div>
             <div><span>Customers</span><strong>{money(a.customerCount)}</strong></div>
-            <div><span>Self rating</span><strong>{a.selfRating} / 5</strong></div>
             <div><span>Team</span><strong>{a.teamSize ?? '–'}</strong></div>
             <div><span>Monthly sales</span><strong>{a.monthlyRevenue || '–'}</strong></div>
-            <div><span>Requested</span><strong>{money(a.amountRequested)}</strong></div>
+            <div><span>Tier</span><strong>{a.tier ? tierLabel(a.tier) : '–'}</strong></div>
           </section>
 
           <Block title={`About the business${a.sector ? ` · ${a.sector}` : ''}${a.location ? ` · ${a.location}` : ''}`}>{a.description}</Block>
@@ -255,7 +272,10 @@ export function AdminGrantDetailPage() {
           <section className="block">
             <h3>Video and documents</h3>
             <ul className="links">
-              <li><ExternalLink size={16} aria-hidden /> <a href={a.videoUrl} target="_blank" rel="noopener noreferrer">Watch the video</a> <small className="muted">{a.videoUrl}</small></li>
+              <li><ExternalLink size={16} aria-hidden /> <a href={a.videoUrl} target="_blank" rel="noopener noreferrer">Main video (their story)</a> <small className="muted">{a.videoUrl}</small></li>
+              {a.moreVideos.map((v, i) => (
+                <li key={i}><ExternalLink size={16} aria-hidden /> <a href={v.url} target="_blank" rel="noopener noreferrer">{v.label || `Extra video ${i + 1}`}</a> <small className="muted">{v.url}</small></li>
+              ))}
               {d.files.map((f) => (
                 <li key={f.key}>
                   <FileText size={16} aria-hidden /> <a href={f.url}>{f.name}</a> <small className="muted">{f.kind === 'proposal' ? 'proposal' : 'bookkeeping'} · {f.size < 1024 ? '<1' : Math.round(f.size / 1024)} KB</small>
@@ -301,7 +321,14 @@ export function AdminGrantDetailPage() {
               <button className="btn" onClick={() => void setStatus('declined')}>Decline</button>
               <button className="btn ghost" onClick={() => void setStatus('submitted')}>Reset</button>
             </div>
-            <p className="muted tiny">Applicants are not told. Once any decision is set, they can no longer edit their application.</p>
+            <h3>Tier</h3>
+            <div className="tier-buttons" role="group" aria-label="Grant tier">
+              <button className={`btn sm ${!a.tier ? 'on' : ''}`} onClick={() => void setTier(null)}>None</button>
+              {GRANT_TIERS.map((t) => (
+                <button key={t} className={`btn sm ${a.tier === t ? 'on' : ''}`} onClick={() => void setTier(t)}>₦{money(t)}</button>
+              ))}
+            </div>
+            <p className="muted tiny">Applicants are not told the decision or the tier. Once a decision is set, they can no longer edit their application.</p>
           </div>
         </aside>
       </div>

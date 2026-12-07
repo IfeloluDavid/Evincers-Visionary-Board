@@ -1,5 +1,6 @@
 import { CalendarHeart, Flame, Heart, LayoutGrid, Mail, Route as RouteIcon, Users } from 'lucide-react';
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import { Logo } from './components/Logo';
 import { JourneyProvider, useJourney } from './JourneyContext';
@@ -8,9 +9,11 @@ import AuthPage from './pages/AuthPage';
 import Board from './pages/Board';
 import Community from './pages/Community';
 import Events from './pages/Events';
+import AdminAwards from './pages/AdminAwards';
 import Grant from './pages/Grant';
 import Gratitude from './pages/Gratitude';
 import Journey from './pages/Journey';
+import Vote from './pages/Vote';
 import Postcard from './pages/Postcard';
 import Settings from './pages/Settings';
 import VisionPage from './pages/VisionPage';
@@ -28,7 +31,15 @@ const NAV = [
 /** Phone tab bar: five fits comfortably, so the printable postcard lives only in the top bar and Settings. */
 const TABS = NAV.filter((n) => n.to !== '/postcard');
 
+/** The dinner-night pages wear the flyer's black-and-gold look; everything else keeps the Vision Board look. */
+const DINNER_PATHS = /^\/(events|vote|grants)(\/|$)/;
+
 function Frame() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.body.classList.toggle('theme-dinner', DINNER_PATHS.test(pathname));
+    return () => document.body.classList.remove('theme-dinner');
+  }, [pathname]);
   const { session, signOut } = useAuth();
   const { journey, me } = useJourney();
   const initial = (session?.name ?? '?').trim().charAt(0).toUpperCase();
@@ -107,6 +118,8 @@ export default function App() {
               <Route path="community" element={<Community />} />
               <Route path="events" element={<Events />} />
               <Route path="grants" element={<Grant />} />
+              <Route path="vote" element={<Vote />} />
+              <Route path="admin/awards" element={<AdminAwards />} />
               <Route path="admin/grants" element={<AdminGrants />} />
               <Route path="admin/grants/:userId" element={<AdminGrantDetailPage />} />
               <Route path="postcard" element={<Postcard />} />

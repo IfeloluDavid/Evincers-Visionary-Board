@@ -105,3 +105,15 @@ variable "grant_closes" {
   type        = string
   default     = ""
 }
+
+variable "voting_opens" {
+  description = "Optional ISO timestamp when awards voting opens, e.g. 2026-12-11T08:00:00+01:00. Empty = already open."
+  type        = string
+  default     = ""
+}
+
+variable "voting_closes" {
+  description = "Optional ISO timestamp when awards voting closes, e.g. 2026-12-20T12:00:00+01:00. Empty = no end."
+  type        = string
+  default     = ""
+}

@@ -630,3 +630,8 @@ progress { width: 100%; height: 0.6rem; accent-color: var(--gold); }
   .countdown { border-right: 0; padding-right: 0; }
   .sticky-actions { bottom: 4.6rem; }
 }
+
+/* extra videos in the grant form */
+.more-videos { display: grid; gap: 0.6rem; padding: 0.9rem 1rem; border: 1.5px dashed var(--line); border-radius: 14px; }
+.video-row { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 0.5rem; align-items: center; }
+@media (max-width: 48rem) { .video-row { grid-template-columns: 1fr auto; } .video-row input:first-child { grid-column: 1 / -1; } }

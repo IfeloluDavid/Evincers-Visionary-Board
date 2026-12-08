@@ -48,10 +48,11 @@ jobs:
           TF_VAR_reminder_from_email: ${{ vars.REMINDER_FROM_EMAIL }}
           TF_VAR_reminder_timezone: ${{ vars.REMINDER_TIMEZONE || 'UTC' }}
           TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
+          # Dinner & Awards schedule (West Africa Time, UTC+1). Set the matching repository variable to override.
           TF_VAR_grant_opens: ${{ vars.GRANT_OPENS }}
-          TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES }}
-          TF_VAR_voting_opens: ${{ vars.VOTING_OPENS }}
-          TF_VAR_voting_closes: ${{ vars.VOTING_CLOSES }}
+          TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES || '2026-12-16T23:59:00+01:00' }}
+          TF_VAR_voting_opens: ${{ vars.VOTING_OPENS || '2026-12-12T08:00:00+01:00' }}
+          TF_VAR_voting_closes: ${{ vars.VOTING_CLOSES || '2026-12-14T08:00:00+01:00' }}
         run: ./scripts/deploy.sh -auto-approve
 
       - name: Site URL

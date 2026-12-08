@@ -24,7 +24,7 @@ export const AWARDS: AwardCategory[] = [
   },
   {
     id: 'most-influencing',
-    title: 'Most Influencing Evincer of the Year',
+    title: 'Most Influential Evincer of the Year',
     nominees: [
       { id: 'oladosu-olakunle', name: 'Oladosu Olakunle' },
       { id: 'james-pelumi-sarah', name: 'James Pelumi Sarah' },
@@ -50,7 +50,7 @@ export const AWARDS: AwardCategory[] = [
   },
   {
     id: 'creative-excellence',
-    title: 'Most Creative and Excellence Evincer of the Year',
+    title: 'Most Creative and Excellent Evincer of the Year',
     nominees: [
       { id: 'blessing-opeyemi-oduola', name: 'Blessing Opeyemi Oduola' },
       { id: 'joy-agbe', name: 'Joy Agbe' },

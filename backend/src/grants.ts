@@ -1,8 +1,12 @@
 import { newId, now, ok, requireAdmin, windowState, type Ctx, type Handler, type Settings } from './core.js';
 import { UPLOAD_RULES } from './files.js';
+import { quickScore } from './quickscore.js';
 import {
   GRANT_CRITERIA,
   GRANT_TIERS,
+  RECORD_KEEPING,
+  REGISTRATION,
+  YES_NO,
   type GrantApplication,
   type GrantCriterion,
   type GrantFile,
@@ -52,6 +56,16 @@ function num(b: Body, key: string, min: number, max: number, int = false): numbe
     throw new ApiError(400, `"${key}" must be a ${int ? 'whole ' : ''}number between ${min} and ${max}`);
   }
   return n;
+}
+
+function choice<T extends string>(b: Body, key: string, allowed: readonly T[]): T | null | undefined {
+  const v = b[key];
+  if (v === undefined) return undefined;
+  if (v === null || v === '') return null;
+  if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) {
+    throw new ApiError(400, `"${key}" must be one of: ${allowed.join(', ')}`);
+  }
+  return v as T;
 }
 
 function parseReferences(v: unknown): GrantReference[] {
@@ -122,7 +136,15 @@ export function parseGrantPatch(b: Body, userId: string): Partial<GrantApplicati
   set('customerCount', num(b, 'customerCount', 0, 100_000_000, true));
   set('customerNotes', str(b, 'customerNotes', 1000));
   set('teamSize', num(b, 'teamSize', 0, 100_000, true));
-  set('monthlyRevenue', str(b, 'monthlyRevenue', 60));
+  set('monthlySales', num(b, 'monthlySales', 0, 1e12));
+  set('salesGrowthPct', num(b, 'salesGrowthPct', -100, 10_000));
+  set('repeatCustomerPct', num(b, 'repeatCustomerPct', 0, 100));
+  set('capacityUsedPct', num(b, 'capacityUsedPct', 0, 100));
+  set('recordKeeping', choice(b, 'recordKeeping', RECORD_KEEPING));
+  set('registration', choice(b, 'registration', REGISTRATION));
+  set('bankAccount', choice(b, 'bankAccount', YES_NO));
+  set('newJobs', num(b, 'newJobs', 0, 10_000, true));
+  set('ownContribution', num(b, 'ownContribution', 0, 1e12));
   set('capacity', str(b, 'capacity', 2000));
   set('progress', str(b, 'progress', 2000));
   set('expansion', str(b, 'expansion', 2000));
@@ -148,6 +170,10 @@ export function submissionProblems(a: GrantApplication): string[] {
   // Whether the business has been trading long enough is judged by the reviewers, not enforced here.
   need(a.yearsInBusiness !== null, 'how many years you have been in this business');
   need(a.customerCount !== null && a.customerCount >= 1, 'your current number of customers');
+  need(a.monthlySales != null, 'your average monthly sales');
+  need(a.salesGrowthPct != null, 'how your monthly sales have changed over the last 12 months');
+  need(!!a.recordKeeping, 'how you keep your business records');
+  need(!!a.registration, 'whether your business is registered');
   need(!!a.capacity, 'a description of your capacity');
   need(!!a.progress, 'your progress in the current business');
   need(!!a.expansion, 'your expansion plans');
@@ -179,7 +205,15 @@ const blank = (ctx: Ctx): GrantApplication => {
     customerCount: null,
     customerNotes: '',
     teamSize: null,
-    monthlyRevenue: '',
+    monthlySales: null,
+    salesGrowthPct: null,
+    repeatCustomerPct: null,
+    capacityUsedPct: null,
+    recordKeeping: null,
+    registration: null,
+    bankAccount: null,
+    newJobs: null,
+    ownContribution: null,
     capacity: '',
     progress: '',
     expansion: '',
@@ -307,6 +341,7 @@ export const adminListGrants: Handler = async (ctx) => {
         customerCount: a.customerCount,
         status: a.status,
         tier: a.tier ?? null,
+        quickScore: quickScore(a).total,
         submittedAt: a.submittedAt,
         reviewCount: reviews.length,
         averageScore: average(reviews),
@@ -336,6 +371,7 @@ export const adminGetGrant: Handler = async (ctx) => {
   return ok({
     application: { ...application, moreVideos: application.moreVideos ?? [], tier: application.tier ?? null },
     files,
+    quick: quickScore(application),
     reviews: reviews.map((r) => ({ ...r, total: total(r.scores) })),
     myReview: reviews.find((r) => r.reviewerId === ctx.userId) ?? null,
     averageScore: average(reviews),

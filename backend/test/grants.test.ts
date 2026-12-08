@@ -4,6 +4,7 @@ import { createMemoryStore } from '../dev/memoryStore.js';
 import type { Settings } from '../src/core.js';
 import type { Files } from '../src/files.js';
 import { handle } from '../src/handler.js';
+import { quickScore } from '../src/quickscore.js';
 import type { Store } from '../src/store.js';
 
 const OPEN: Settings = {
@@ -91,7 +92,15 @@ const complete = (file: unknown) => ({
   customerCount: 140,
   customerNotes: 'Mostly repeat office customers',
   teamSize: 5,
-  monthlyRevenue: '800,000',
+  monthlySales: 800_000,
+  salesGrowthPct: 60,
+  repeatCustomerPct: 55,
+  capacityUsedPct: 75,
+  recordKeeping: 'spreadsheet',
+  registration: 'registered',
+  bankAccount: 'yes',
+  newJobs: 3,
+  ownContribution: 100_000,
   capacity: 'We can serve 300 plates a day from our current kitchen.',
   progress: 'Customers doubled in the last 12 months.',
   expansion: 'Buy a second oven and rent a bigger kitchen.',
@@ -159,7 +168,7 @@ describe('applying', () => {
   it('lists everything still missing when submitting an incomplete application', async () => {
     const r = await call('PUT', '/grants/mine', { body: { businessName: 'Half done', submit: true } });
     expect(r.status).toBe(400);
-    for (const word of ['phone number', 'main video', 'proposal document', 'customer references', 'years you have been']) {
+    for (const word of ['phone number', 'main video', 'proposal document', 'customer references', 'years you have been', 'monthly sales', 'records', 'registered']) {
       expect(r.json.error).toContain(word);
     }
     expect(r.json.error).not.toContain('amount');
@@ -342,7 +351,71 @@ describe('grant tiers (100k / 70k / 50k)', () => {
 
     await boss('PATCH', '/admin/grants/applicant-1', { tier: 50000 });
     const mine = (await call('GET', '/grants/mine')).json.application;
-    expect(JSON.stringify(mine)).not.toMatch(/tier|50000|70000|100000/);
+    expect(mine).not.toHaveProperty('tier');
+    expect(JSON.stringify(mine)).not.toContain('"tier"');
+  });
+});
+
+describe('measurable answers and the quick score', () => {
+  async function submitted(over: object = {}) {
+    const file = await upload();
+    const r = await call('PUT', '/grants/mine', { body: { ...complete(file), ...over } });
+    expect(r.status).toBe(200);
+  }
+
+  it('is worked out from the numbers, with a breakdown for reviewers', async () => {
+    await submitted();
+    const d = (await boss('GET', '/admin/grants/applicant-1')).json;
+    // years 3 -> 13, growth 60% -> 12, 140 customers -> 8, 55% repeat -> 7, 75% capacity -> 8,
+    // spreadsheet -> 8, 3 jobs -> 7, team of 5 -> 5, registered -> 5, bank account -> 5, own money -> 5
+    expect(d.quick.total).toBe(83);
+    expect(d.quick.max).toBe(100);
+    expect(d.quick.parts).toHaveLength(11);
+    expect(d.quick.parts.reduce((n: number, p: { max: number }) => n + p.max, 0)).toBe(100);
+    expect(d.quick.parts.find((p: { key: string }) => p.key === 'growth')).toMatchObject({ points: 12, detail: '+60%' });
+    expect((await boss('GET', '/admin/grants')).json.grants[0].quickScore).toBe(83);
+  });
+
+  it('gives the best possible answers exactly 100, and rewards completeness', async () => {
+    expect(quickScore({
+      yearsInBusiness: 6, salesGrowthPct: 150, customerCount: 500, repeatCustomerPct: 90, capacityUsedPct: 95,
+      recordKeeping: 'software', newJobs: 8, teamSize: 12, registration: 'registered', bankAccount: 'yes', ownContribution: 1,
+    }).total).toBe(100);
+    expect(quickScore({}).total).toBe(0); // an old record with none of the new fields must not crash
+    const base = { yearsInBusiness: 3, customerCount: 140 };
+    expect(quickScore({ ...base, bankAccount: 'yes' }).total).toBeGreaterThan(quickScore(base).total);
+  });
+
+  it('treats shrinking sales as zero growth points, not an error', async () => {
+    await submitted({ salesGrowthPct: -20 });
+    const d = (await boss('GET', '/admin/grants/applicant-1')).json;
+    expect(d.quick.parts.find((p: { key: string }) => p.key === 'growth')).toMatchObject({ points: 0, detail: '-20%' });
+  });
+
+  it('only needs the core numbers to submit; the rest are optional', async () => {
+    const file = await upload();
+    const { repeatCustomerPct: _a, capacityUsedPct: _b, bankAccount: _c, newJobs: _d, ownContribution: _e, ...core } = complete(file);
+    const r = await call('PUT', '/grants/mine', { body: core });
+    expect(r.status).toBe(200);
+    expect((await boss('GET', '/admin/grants/applicant-1')).json.quick.total).toBe(13 + 12 + 8 + 8 + 5 + 5);
+  });
+
+  it('rejects impossible values', async () => {
+    const bad = (b: object) => call('PUT', '/grants/mine', { body: b });
+    expect((await bad({ repeatCustomerPct: 150 })).status).toBe(400);
+    expect((await bad({ capacityUsedPct: -5 })).status).toBe(400);
+    expect((await bad({ salesGrowthPct: -250 })).status).toBe(400);
+    expect((await bad({ recordKeeping: 'abacus' })).status).toBe(400);
+    expect((await bad({ registration: 'maybe' })).status).toBe(400);
+    expect((await bad({ newJobs: 1.5 })).status).toBe(400);
+    expect((await bad({ monthlySales: -1 })).status).toBe(400);
+  });
+
+  it('is never shown to the applicant', async () => {
+    await submitted();
+    const mine = (await call('GET', '/grants/mine')).json.application;
+    for (const key of ['quick', 'quickScore', 'parts', 'tier']) expect(mine).not.toHaveProperty(key);
+    expect(JSON.stringify(mine)).not.toMatch(/quick|"parts"/);
   });
 });
 

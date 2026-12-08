@@ -1,4 +1,4 @@
-import { Banknote, BarChart3, Building2, FileUp, Phone, Plus, Rocket, Video, X } from 'lucide-react';
+import { Banknote, BarChart3, Building2, Calculator, FileUp, Phone, Plus, Rocket, Video, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, uploadToStorage } from '../api';
@@ -6,7 +6,7 @@ import Band from '../components/Band';
 import { DinnerHero, ThankYou } from '../components/Dinner';
 import { formatDateTime } from '../lib';
 import { useToast } from '../Toast';
-import type { GrantApplication, GrantConfig, GrantFile, GrantReference, GrantVideo, MyGrant } from '../types';
+import type { GrantApplication, GrantConfig, GrantFile, GrantReference, GrantVideo, MyGrant, RecordKeeping, Registration, YesNo } from '../types';
 
 interface Form {
   phone: string;
@@ -18,7 +18,15 @@ interface Form {
   customerCount: string;
   customerNotes: string;
   teamSize: string;
-  monthlyRevenue: string;
+  monthlySales: string;
+  salesGrowthPct: string;
+  repeatCustomerPct: string;
+  capacityUsedPct: string;
+  recordKeeping: RecordKeeping | '';
+  registration: Registration | '';
+  bankAccount: YesNo | '';
+  newJobs: string;
+  ownContribution: string;
   capacity: string;
   progress: string;
   expansion: string;
@@ -34,7 +42,8 @@ const MAX_MORE_VIDEOS = 4;
 const emptyRef = (): GrantReference => ({ name: '', contact: '', relationship: '' });
 const EMPTY: Form = {
   phone: '', businessName: '', sector: '', location: '', description: '', yearsInBusiness: '', customerCount: '',
-  customerNotes: '', teamSize: '', monthlyRevenue: '', capacity: '', progress: '', expansion: '', fundUse: '',
+  customerNotes: '', teamSize: '', monthlySales: '', salesGrowthPct: '', repeatCustomerPct: '', capacityUsedPct: '',
+  recordKeeping: '', registration: '', bankAccount: '', newJobs: '', ownContribution: '', capacity: '', progress: '', expansion: '', fundUse: '',
   references: [emptyRef(), emptyRef(), emptyRef()], videoUrl: '', moreVideos: [], files: [], confirmed: false,
 };
 
@@ -42,7 +51,10 @@ const text = (n: number | null | undefined) => (n == null ? '' : String(n));
 const fromApp = (a: GrantApplication): Form => ({
   phone: a.phone, businessName: a.businessName, sector: a.sector, location: a.location, description: a.description,
   yearsInBusiness: text(a.yearsInBusiness), customerCount: text(a.customerCount), customerNotes: a.customerNotes,
-  teamSize: text(a.teamSize), monthlyRevenue: a.monthlyRevenue, capacity: a.capacity, progress: a.progress,
+  teamSize: text(a.teamSize), monthlySales: text(a.monthlySales), salesGrowthPct: text(a.salesGrowthPct),
+  repeatCustomerPct: text(a.repeatCustomerPct), capacityUsedPct: text(a.capacityUsedPct),
+  recordKeeping: a.recordKeeping ?? '', registration: a.registration ?? '', bankAccount: a.bankAccount ?? '',
+  newJobs: text(a.newJobs), ownContribution: text(a.ownContribution), capacity: a.capacity, progress: a.progress,
   expansion: a.expansion, fundUse: a.fundUse,
   references: [...a.references, emptyRef(), emptyRef(), emptyRef()].slice(0, 3),
   videoUrl: a.videoUrl, moreVideos: a.moreVideos ?? [], files: a.files, confirmed: a.confirmed,
@@ -54,6 +66,12 @@ const toBody = (f: Form) => ({
   yearsInBusiness: numOrNull(f.yearsInBusiness),
   customerCount: numOrNull(f.customerCount),
   teamSize: numOrNull(f.teamSize),
+  monthlySales: numOrNull(f.monthlySales),
+  salesGrowthPct: numOrNull(f.salesGrowthPct),
+  repeatCustomerPct: numOrNull(f.repeatCustomerPct),
+  capacityUsedPct: numOrNull(f.capacityUsedPct),
+  newJobs: numOrNull(f.newJobs),
+  ownContribution: numOrNull(f.ownContribution),
   references: f.references.filter((r) => r.name || r.contact || r.relationship),
   moreVideos: f.moreVideos.filter((v) => v.url.trim()),
 });
@@ -66,6 +84,29 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <span>{label} {hint && <span className="muted">{hint}</span>}</span>
       {children}
     </label>
+  );
+}
+
+function Choice<T extends string>({ legend, hint, value, onChange, options }: {
+  legend: string;
+  hint?: string;
+  value: T | '';
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  const name = legend.replace(/\W+/g, '-');
+  return (
+    <fieldset className="field">
+      <legend>{legend} {hint && <span className="muted">{hint}</span>}</legend>
+      <div className="seg wide">
+        {options.map((o) => (
+          <label key={o.value} className={value === o.value ? 'on' : ''}>
+            <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
+            <strong>{o.label}</strong>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -267,8 +308,60 @@ export default function Grant() {
               <Field label="People working in the business" hint="(including you)">
                 <input type="number" min={0} step={1} inputMode="numeric" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
               </Field>
-              <Field label="Typical monthly sales" hint="(a range is fine)">
-                <input value={form.monthlyRevenue} maxLength={60} onChange={(e) => set('monthlyRevenue', e.target.value)} />
+              <Field label="Customers who come back" hint="(out of every 100, about how many?)">
+                <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.repeatCustomerPct} onChange={(e) => set('repeatCustomerPct', e.target.value)} />
+              </Field>
+            </div>
+          </section>
+
+          <section className="card-plain">
+            <Band icon={Calculator} title="Your numbers" hint="Estimates are fine. Be as honest as you can" />
+            <div className="row">
+              <Field label="Average sales per month" hint="(₦)">
+                <input type="number" min={0} step="any" inputMode="decimal" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
+              </Field>
+              <Field label="Change in monthly sales over the last 12 months" hint="(%, e.g. 25 if they grew by a quarter; use a minus if they fell)">
+                <input type="number" min={-100} step="any" inputMode="decimal" placeholder="%" value={form.salesGrowthPct} onChange={(e) => set('salesGrowthPct', e.target.value)} />
+              </Field>
+            </div>
+            <div className="row">
+              <Field label="How much of your capacity is in use today?" hint="(%, 100 means you cannot take on more work without growing)">
+                <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.capacityUsedPct} onChange={(e) => set('capacityUsedPct', e.target.value)} />
+              </Field>
+              <Field label="New jobs you could create within a year if funded">
+                <input type="number" min={0} step={1} inputMode="numeric" value={form.newJobs} onChange={(e) => set('newJobs', e.target.value)} />
+              </Field>
+            </div>
+            <Choice<RecordKeeping>
+              legend="How do you keep your business records?"
+              value={form.recordKeeping}
+              onChange={(v) => set('recordKeeping', v)}
+              options={[
+                { value: 'none', label: 'I do not keep records' },
+                { value: 'paper', label: 'On paper' },
+                { value: 'spreadsheet', label: 'In a spreadsheet' },
+                { value: 'software', label: 'Accounting software' },
+              ]}
+            />
+            <Choice<Registration>
+              legend="Is your business registered?"
+              value={form.registration}
+              onChange={(v) => set('registration', v)}
+              options={[
+                { value: 'registered', label: 'Yes, registered' },
+                { value: 'in-progress', label: 'In progress' },
+                { value: 'not-registered', label: 'Not yet' },
+              ]}
+            />
+            <div className="row">
+              <Choice<YesNo>
+                legend="Do you have a business bank account?"
+                value={form.bankAccount}
+                onChange={(v) => set('bankAccount', v)}
+                options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
+              />
+              <Field label="Could you put some of your own money in alongside the grant?" hint="(₦, optional; 0 if not)">
+                <input type="number" min={0} step="any" inputMode="decimal" value={form.ownContribution} onChange={(e) => set('ownContribution', e.target.value)} />
               </Field>
             </div>
           </section>

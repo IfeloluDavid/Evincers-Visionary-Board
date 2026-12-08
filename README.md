@@ -211,24 +211,35 @@ Members apply in the app; administrators review and score.
 grant would be used for, two or more customer references, **a main video** (the owner speaking to camera about the
 business) plus up to four optional extra videos (products, process, location...), a proposal and optional bookkeeping
 records. There is no amount to request: the grant comes in three tiers (₦100,000, ₦70,000, ₦50,000) and the panel decides.
+
+To make judging less subjective the form also asks **measurable questions**: average monthly sales, sales growth over the
+last 12 months, share of repeat customers, how much of their capacity is in use, how they keep records, whether the
+business is registered and banked, jobs they could create, and any money they would put in themselves. These feed a
+transparent **quick score** (below). Applicants never see it.
 Documents go straight to a **private** S3 bucket through a short-lived signed upload (PDF, Word, Excel, CSV or image, up
 to 25 MB each); only administrators can open them. An application can be edited until the deadline, or until a reviewer
 starts a decision.
 
 **Administrators** see every submitted application, score it 0-10 on five criteria (capacity, progress, expansion,
 customer base, customer feedback), add private notes, assign a tier, and shortlist / select / decline. Scores are
-averaged across reviewers and the list exports to CSV. Whether a business has been trading long enough is a reviewer
+averaged across reviewers and the list exports to CSV. Next to the reviewers' judgement-based scores, each application
+shows a **quick score out of 100** worked out from the measurable answers, with a breakdown (years in business 15,
+sales growth 15, customers 10, repeat customers 10, capacity in use 10, record keeping 10, new jobs 10, team size 5,
+registration 5, bank account 5, own contribution 5). It is a guide only; the weights live in `backend/src/quickscore.ts`
+and the list can be sorted by reviews, by quick score, or by both combined. Whether a business has been trading long enough is a reviewer
 judgement: applicants are never shown a rule, and reviewers just see a quiet "New" flag on anything under a year.
 **Applicants never see decisions or tiers**: their view always says "submitted".
 
 ### Settings
-Set these as GitHub repository variables (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
+The schedule is built into the deploy workflow (West Africa Time): **grant applications close Wednesday 16 December 2026,
+23:59**; **voting opens Saturday 12 December, 08:00 and closes Monday 14 December, 08:00** (48 hours). To change a date, set
+the matching repository variable (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
 | `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
-| `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-14T23:59:00+01:00` | Optional. Grant application window. Empty = open / no deadline. |
-| `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-20T12:00:00+01:00` | Optional. Voting window. Empty = open / no end. |
+| `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-17T23:59:00+01:00` | Grant application window. Default: open now, closes 16 Dec 23:59. |
+| `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-12T09:00:00+01:00` | Voting window. Default: 12 Dec 08:00 to 14 Dec 08:00. |
 
 Local development: `npm run dev:api` serves a fake S3 and the app signs in as anyone; sign in as `admin@example.org` to try
 the admin screens.

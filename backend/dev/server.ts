@@ -24,6 +24,7 @@ const settings: Settings = {
   grantCloses: process.env.DEV_GRANT_CLOSES ?? null,
   votingOpens: process.env.DEV_VOTING_OPENS ?? null,
   votingCloses: process.env.DEV_VOTING_CLOSES ?? null,
+  voteSecret: process.env.DEV_VOTE_SECRET ?? 'dev-only-secret',
   remindersConfigured: false,
 };
 
@@ -97,8 +98,9 @@ createServer(async (req, res) => {
   }
 
   // ---- the API
+  const isPublic = url.pathname.startsWith('/public/'); // voting: no sign-in needed, like the real API
   const claims = claimsFrom(req.headers.authorization);
-  if (!claims) {
+  if (!claims && !isPublic) {
     res.writeHead(401, { ...cors, 'content-type': 'application/json' }).end('{"message":"Unauthorized"}');
     return;
   }
@@ -106,7 +108,7 @@ createServer(async (req, res) => {
     rawPath: url.pathname,
     body: raw.length ? raw.toString('utf8') : undefined,
     isBase64Encoded: false,
-    requestContext: { http: { method: req.method }, authorizer: { jwt: { claims } } },
+    requestContext: { http: { method: req.method, sourceIp: req.socket.remoteAddress }, authorizer: claims ? { jwt: { claims } } : undefined },
   } as unknown as APIGatewayProxyEventV2;
 
   const out = await handle(event, store, { files, settings });

@@ -10,7 +10,7 @@ vision with the church community feed.
 
 ## Features
 
-- **Accounts** — email + password sign-up with emailed verification code, sign-in, forgot-password (Amazon Cognito)
+- **Accounts** — email + password sign-up, sign-in, forgot-password (Amazon Cognito). New accounts are confirmed straight away with no emailed code (see *Before you launch*)
 - **Visions** — title, one of 13 areas of life (spiritual, family, relationships, health, mind, work, business, finances,
   ministry, learning, creativity, lifestyle, other), time horizon (immediate or long-term, like the printed card),
   "make it plain" description, anchor scripture, target date, status
@@ -191,18 +191,31 @@ finish voting or applying they are taken back to their Vision Board.
 
 ### Awards voting
 Five awards, 13 nominees with photos (`web/public/nominees/<id>.jpg`; names and categories live in
-`backend/src/awards.ts`). Members pick one nominee per award (any may be skipped), review, and submit once.
+`backend/src/awards.ts`). People pick one nominee per award (any may be skipped), review, and submit once.
 
-**Who can vote:** only people on the **voters' list**, which is the church group chat's phone numbers. An administrator
-pastes the numbers (any format: `0901 234 5678`, `+234 901 234 5678`, with or without names) under *Awards & voters*.
-To vote, a signed-in member enters their number:
-- it must be on the list, and is then tied to their account (one number per account, one account per number);
-- once the votes are submitted the number is marked **used** and can never vote again;
-- both steps are all-or-nothing database transactions, so two people cannot claim one number or vote twice, even at the same instant.
+**No account is needed.** `/vote` is a public page: a phone number on the **voters' list** is all it takes. The list is the
+church group chat's phone numbers; an administrator pastes them (any format: `0901 234 5678`, `+234 901 234 5678`, with or
+without names) under *Awards & voters*.
+- the number must be on the list, and once its votes are submitted it can never vote again (an all-or-nothing database
+  transaction, so one number cannot vote twice even at the same instant);
+- the page tells voters, before they enter a number and again before they submit, that their votes are confidential and
+  will not be held against them;
+- **ballots are anonymous.** A ballot stores only the choices, never the number, an account or a time. The number is only
+  marked "voted". To let an administrator cancel a ballot, it is filed under an HMAC of the number (using `VOTE_SECRET`, a
+  random secret Terraform generates and keeps in state), so the number can find its ballot but nobody can read a ballot back
+  to a person. Administrators can see *who has voted*, never *what they chose*;
+- repeated wrong guesses from one address are throttled (30 per 15 minutes, 429), so the list cannot be enumerated.
 
-Administrators see turnout, results with photos, and every number's status (not verified / verified / voted, and which
-account verified it). They can *free* a number someone verified by mistake, *void* a ballot so a person can vote again,
-and export the people who have not yet voted so they can be chased on WhatsApp. Members never see results.
+**Trade-off to know about:** with a phone number as the only check, anyone who knows another member's number (they are
+visible in the group chat) could vote as them. That is accepted for convenience; the limits are one ballot per number, the
+guess throttle, and administrators being able to *void* a ballot (the real owner can then vote) or remove a number.
+Administrators see turnout, results with photos, and every number's status (not voted / voted), can export the people who
+have not yet voted to chase on WhatsApp, and members never see results.
+
+**Getting the numbers:** use WhatsApp's own export; the app never reads WhatsApp. In the group, open *Group info* and copy the
+participant list (or export it with a contacts tool); saved contacts show names, so match them to a phone contacts export
+(Google Contacts -> Export -> CSV). Paste the result into *Awards & voters*. Keep the list out of GitHub, tell the group the
+numbers are used only to check voting eligibility, and delete them after the event.
 
 ### Business grant
 Members apply in the app; administrators review and score.
@@ -240,6 +253,7 @@ the matching repository variable (Settings -> Secrets and variables -> Actions -
 | `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
 | `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-17T23:59:00+01:00` | Grant application window. Default: open now, closes 16 Dec 23:59. |
 | `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-12T09:00:00+01:00` | Voting window. Default: 12 Dec 08:00 to 14 Dec 08:00. |
+| `AUTO_CONFIRM_SIGNUPS` | `false` | Default `true`: new accounts need no emailed code. Set `false` to require the code again. Administrator emails always need it. |
 
 Local development: `npm run dev:api` serves a fake S3 and the app signs in as anyone; sign in as `admin@example.org` to try
 the admin screens.
@@ -287,8 +301,11 @@ you host its DNS in Route 53; the certificate is free.
 
 These are deliberate defaults for getting started; tighten them for a real rollout.
 
-- **Email sending:** Cognito's built-in sender is limited to ~50 emails/day. Verify a domain in Amazon SES and switch
-  `email_configuration` in `cognito.tf` to `DEVELOPER` so sign-up codes reliably arrive.
+- **Sign-up needs no emailed code** (`AUTO_CONFIRM_SIGNUPS`, a Cognito pre sign-up Lambda), which avoids the ~50 emails/day
+  Cognito cap. The cost: those email addresses are unverified, so those members get no reminder emails and cannot reset a
+  forgotten password by email. Administrator addresses are never auto-confirmed (they must enter the emailed code), because
+  admin rights depend on a verified address. To bring codes back, set `AUTO_CONFIRM_SIGNUPS=false`, verify a domain in Amazon SES
+  and switch `email_configuration` in `cognito.tf` to `DEVELOPER`.
 - **Who can sign up:** `allow_self_signup = true` means anyone with the URL can register. Options: set it to `false` and
   invite people from the Cognito console, or add a Cognito *pre sign-up* Lambda that requires a church invite code.
 - **Protect the data:** set `table_deletion_protection = true` (and `deletion_protection = "ACTIVE"` on the user pool)

@@ -1,4 +1,4 @@
-import type { Ballot, BallotResult, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter, VoterClaim } from './types.js';
+import type { Ballot, BallotResult, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
 
 /**
  * Persistence boundary. The Lambda uses the DynamoDB implementation
@@ -33,24 +33,20 @@ export interface Store {
   listGrantReviews(applicantId: string): Promise<GrantReview[]>;
   putGrantReview(review: GrantReview): Promise<void>;
 
-  // ---- awards voting. The voters' list is the church group chat's phone numbers.
+  // ---- awards voting. The voters' list is the church group chat's phone numbers; no account is involved.
   /** Adds numbers that are not already on the list. */
   importVoters(voters: { phone: string; name: string }[]): Promise<{ added: number; existing: number }>;
   listVoters(): Promise<Voter[]>;
   getVoter(phone: string): Promise<Voter | null>;
   deleteVoter(phone: string): Promise<void>;
-  /** The number this account verified with, if any. */
-  getVoterLink(userId: string): Promise<string | null>;
-  /** Ties a number to an account (one number per account, one account per number). */
-  claimVoter(userId: string, who: { name: string; email: string }, phone: string): Promise<VoterClaim>;
-  /** Frees a number that has been verified but has not voted. Returns false if it has already voted. */
-  releaseVoter(phone: string): Promise<boolean>;
-  /** Records the ballot and marks the number as used, together or not at all. */
-  submitBallot(ballot: Omit<Ballot, 'phone'>): Promise<BallotResult>;
-  getBallot(userId: string): Promise<Ballot | null>;
+  /** Marks the number as used and stores the anonymous ballot, together or not at all. */
+  submitBallot(phone: string, voterKey: string, choices: Record<string, string>, votedAt: string): Promise<BallotResult>;
   listBallots(): Promise<Ballot[]>;
-  /** Removes the ballot cast with this number so it can vote again. Returns false if it had not voted. */
-  voidBallot(phone: string): Promise<boolean>;
+  /** Cancels the ballot cast with this number so it can vote again. Returns false if it had not voted. */
+  voidBallot(phone: string, voterKey: string): Promise<boolean>;
+  /** Failed-guess counters for the public endpoints (per hashed IP, per time window). */
+  countAttempts(key: string, windowId: number): Promise<number>;
+  addAttempt(key: string, windowId: number): Promise<void>;
 
   /** Visions with visibility === 'church', newest activity first. */
   listShared(limit: number): Promise<Vision[]>;

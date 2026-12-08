@@ -8,8 +8,12 @@ import type { AwardCategory, AwardsInfo, Nominee } from '../types';
 
 const photo = (n: Nominee) => `/nominees/${n.id}.jpg`;
 
+/** Said to every voter, before they enter their number and again before they submit. */
+const PRIVACY =
+  'Your votes are confidential. Nobody can see who you chose, only the overall totals are counted, and your choices will not be held against you. We use your phone number only to check that you are on the church group list and to make sure each person votes once.';
+
 function Steps({ step }: { step: 1 | 2 | 3 }) {
-  const items = ['Verify your number', 'Choose your winners', 'Done'];
+  const items = ['Your number', 'Choose', 'Done'];
   return (
     <ol className="v-steps" aria-label="Progress" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
       {items.map((label, i) => (
@@ -48,6 +52,7 @@ function Review({ categories, choices, onBack, onSubmit, busy }: {
         </ul>
         {skipped > 0 && <p className="muted small">{skipped} award{skipped === 1 ? ' is' : 's are'} skipped. Go back if you would like to choose.</p>}
         <p className="notice"><strong>You cannot change your votes after you submit.</strong></p>
+        <p className="muted small">{PRIVACY}</p>
         <div className="actions">
           <button className="btn ghost" onClick={() => dialog.current?.close()} disabled={busy}>Go back</button>
           <button className="btn primary" onClick={onSubmit} disabled={busy}>{busy ? 'Submitting…' : 'Submit my votes'}</button>
@@ -57,26 +62,30 @@ function Review({ categories, choices, onBack, onSubmit, busy }: {
   );
 }
 
+/** Public page: anyone can open it, and a phone number on the church group list is all that is needed to vote. */
 export default function Vote() {
   const [info, setInfo] = useState<AwardsInfo | null>(null);
   const [error, setError] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  /** The number the voter proved. Kept only in this page's memory. */
+  const [phone, setPhone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reviewing, setReviewing] = useState(false);
-  const [justVoted, setJustVoted] = useState(false);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
-    api.awards().then(setInfo).catch((e: Error) => setError(e.message));
+    api.publicAwards().then(setInfo).catch((e: Error) => setError(e.message));
   }, []);
 
-  async function verify(e: FormEvent) {
+  async function enter(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      const r = await api.verifyVoter(phone);
-      setInfo((i) => (i ? { ...i, state: r.state, phone: r.phone } : i));
+      const r = await api.checkNumber(phoneInput);
+      setInfo((i) => (i ? { ...i, window: r.window } : i));
+      setPhone(phoneInput);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -85,13 +94,13 @@ export default function Vote() {
   }
 
   async function submit() {
+    if (!phone) return;
     setBusy(true);
     setError('');
     try {
-      await api.castVotes(choices);
+      await api.castVotes(phone, choices);
       setReviewing(false);
-      setJustVoted(true);
-      setInfo((i) => (i ? { ...i, state: 'voted' } : i));
+      setDone(true);
     } catch (err) {
       setReviewing(false);
       setError((err as Error).message);
@@ -111,48 +120,39 @@ export default function Vote() {
   }
 
   const chosen = Object.keys(choices).length;
-  const step = info.state === 'unverified' ? 1 : info.state === 'verified' ? 2 : 3;
-  const closedNoVote = info.window === 'closed' && info.state !== 'voted';
+  const step = done ? 3 : phone ? 2 : 1;
+  const closed = info.window === 'closed' && !done;
 
   return (
     <article className="stack-lg">
       <DinnerHero compact />
       <h2 className="dinner-h center-text">Vote for your Evincer</h2>
-      <Steps step={step} />
+      {!closed && <Steps step={step} />}
 
       {error && <p className="error banner" role="alert">{error}</p>}
 
-      {info.state === 'voted' && justVoted && (
+      {done && (
         <ThankYou title="Thank you for voting!">
           <p>Your votes have been recorded. The winners will be announced at the Dinner &amp; Awards Night on 20 December.</p>
+          <p className="muted small">While you are here, why not write down your own vision for the season ahead?</p>
         </ThankYou>
       )}
 
-      {info.state === 'voted' && !justVoted && (
-        <section className="thanks">
-          <h2>You have already voted</h2>
-          <div className="thanks-body"><p>Thank you! The winners will be announced at the Dinner &amp; Awards Night.</p></div>
-          <div className="actions-left"><Link to="/" className="btn primary">Go to my Vision Board</Link></div>
-        </section>
-      )}
-
-      {closedNoVote && (
+      {closed && (
         <section className="empty">
           <h2 className="script-h">Voting has closed</h2>
           <p>Thank you to everyone who took part. The winners will be announced at the dinner.</p>
+          <Link to="/" className="btn">Go to my Vision Board</Link>
         </section>
       )}
 
-      {!closedNoVote && info.state === 'unverified' && (
+      {!closed && !done && !phone && (
         <section className="d-card verify">
           <div className="band-icon"><ShieldCheck size={22} aria-hidden /></div>
-          <h2 className="dinner-h">Verify to vote</h2>
-          <p>
-            To keep the vote fair, each person votes once. Enter the phone number you use in the church group chat and we
-            will check it against our list.
-          </p>
-          {info.window === 'upcoming' && info.opens && <p className="notice">Voting opens {formatDateTime(info.opens)}. You can verify now.</p>}
-          <form onSubmit={(e) => void verify(e)}>
+          <h2 className="dinner-h">Enter your phone number</h2>
+          <p>No account needed. Enter the phone number you use in the church group chat, and we will check it against our list. Each number can vote once.</p>
+          {info.window === 'upcoming' && info.opens && <p className="notice">Voting opens {formatDateTime(info.opens)}. You can check your number now.</p>}
+          <form onSubmit={(e) => void enter(e)}>
             <input
               required
               type="tel"
@@ -160,20 +160,20 @@ export default function Vote() {
               autoComplete="tel"
               placeholder="e.g. 0901 234 5678"
               aria-label="Your phone number"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
             />
-            <button className="btn primary" disabled={busy}>{busy ? 'Checking…' : 'Verify my number'}</button>
+            <button className="btn primary" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
           </form>
+          <p className="privacy">{PRIVACY}</p>
           <p className="muted small">Not on the list? Ask the team to add your number.</p>
         </section>
       )}
 
-      {info.state === 'verified' && (
+      {!closed && !done && phone && (
         <>
           <p className="center-text muted">
-            Verified: <strong>{info.phone}</strong>.{' '}
-            {info.window === 'upcoming' && info.opens ? <>Voting opens {formatDateTime(info.opens)}.</> : 'Tap a nominee to choose, then review and submit. You may skip any award.'}
+            Your number is on the list. {info.window === 'upcoming' && info.opens ? <>Voting opens {formatDateTime(info.opens)}.</> : 'Tap a nominee to choose, then review and submit. You may skip any award.'}
           </p>
 
           <div className="awards-list">
@@ -210,6 +210,7 @@ export default function Vote() {
             <span><strong>{chosen}</strong> of {info.categories.length} awards chosen</span>
             <button className="btn primary" disabled={chosen === 0 || info.window !== 'open'} onClick={() => setReviewing(true)}>Review &amp; submit</button>
           </div>
+          <p className="privacy">{PRIVACY}</p>
         </>
       )}
 

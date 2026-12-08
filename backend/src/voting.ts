@@ -1,68 +1,70 @@
-import { now, ok, requireAdmin, windowState, type Ctx, type Handler } from './core.js';
+import { hmac, now, ok, requireAdmin, windowState, type Ctx, type Handler } from './core.js';
 import { AWARDS } from './awards.js';
-import { maskPhone, normalizePhone } from './phone.js';
+import { normalizePhone } from './phone.js';
 import type { Voter } from './types.js';
 import { ApiError, asBody } from './validate.js';
 
 const MAX_IMPORT_LINES = 2000;
 
+/** Guessing protection on the public endpoints: this many wrong numbers per caller per window, then a short wait. */
+const ATTEMPT_WINDOW_MINUTES = 15;
+const MAX_FAILED_ATTEMPTS = 30;
+
 const votingWindow = (ctx: Ctx) => windowState(ctx.settings.votingOpens, ctx.settings.votingCloses, new Date());
 
-type VoterState = 'unverified' | 'verified' | 'voted';
-
-async function stateOf(ctx: Ctx): Promise<{ state: VoterState; phone: string | null }> {
-  const phone = await ctx.store.getVoterLink(ctx.userId);
-  if (!phone) return { state: 'unverified', phone: null };
-  const voter = await ctx.store.getVoter(phone);
-  // The list entry may have been removed or released by an administrator since.
-  if (!voter || voter.claimedBy !== ctx.userId) return { state: 'unverified', phone: null };
-  return { state: voter.votedAt ? 'voted' : 'verified', phone };
+function requireConfigured(ctx: Ctx): void {
+  if (!ctx.settings.voteSecret) throw new ApiError(503, 'Voting is not set up yet');
 }
 
-// ------------------------------------------------------------------- members
+const windowId = () => Math.floor(Date.now() / (ATTEMPT_WINDOW_MINUTES * 60_000));
+const callerKey = (ctx: Ctx) => hmac(ctx.settings.voteSecret, `ip:${ctx.ip || 'unknown'}`);
 
-export const awardsInfo: Handler = async (ctx) => {
-  const { state, phone } = await stateOf(ctx);
-  return ok({
-    categories: AWARDS,
-    window: votingWindow(ctx),
-    opens: ctx.settings.votingOpens,
-    closes: ctx.settings.votingCloses,
-    state,
-    phone: phone ? maskPhone(phone) : null,
-  });
-};
+async function guard(ctx: Ctx): Promise<void> {
+  requireConfigured(ctx);
+  if ((await ctx.store.countAttempts(callerKey(ctx), windowId())) >= MAX_FAILED_ATTEMPTS) {
+    throw new ApiError(429, 'Too many wrong attempts. Please wait a few minutes and try again.');
+  }
+}
 
-/**
- * Checks a phone number against the voters' list (the church group chat) and ties it to this account.
- * The number can then only ever be used by this account, and only once.
- */
-export const verifyVoter: Handler = async (ctx) => {
-  if (votingWindow(ctx) === 'closed') throw new ApiError(409, 'Voting has closed');
-  const raw = asBody(ctx.body()).phone;
+/** Records a failed guess, then fails the request. */
+async function fail(ctx: Ctx, status: number, message: string): Promise<never> {
+  await ctx.store.addAttempt(callerKey(ctx), windowId());
+  throw new ApiError(status, message);
+}
+
+const UNKNOWN = "We couldn't find this number on the voters' list. Use the number you have in the church group chat, or ask the team to add you.";
+
+async function numberFrom(ctx: Ctx, raw: unknown): Promise<string> {
   const phone = typeof raw === 'string' ? normalizePhone(raw) : null;
-  if (!phone) throw new ApiError(400, 'Please enter a valid phone number, for example 0901 234 5678.');
+  if (!phone) return fail(ctx, 400, 'Please enter a valid phone number, for example 0901 234 5678.');
+  return phone;
+}
 
-  const result = await ctx.store.claimVoter(ctx.userId, { name: ctx.ownerName, email: ctx.email }, phone);
-  if (result === 'unknown') {
-    throw new ApiError(404, "We couldn't find this number on the voters' list. Use the number you have in the church group chat, or ask the team to add you.");
-  }
-  if (result === 'taken') {
-    throw new ApiError(409, "This number has already been used by another account. If that wasn't you, please contact the team.");
-  }
-  if (result === 'linked-elsewhere') {
-    throw new ApiError(409, 'Your account is already verified with a different number.');
-  }
-  const { state } = await stateOf(ctx);
-  return ok({ state, phone: maskPhone(phone) });
+// ------------------------------------------------- public (no account, no sign-in)
+
+export const publicAwards: Handler = async (ctx) =>
+  ok({ categories: AWARDS, window: votingWindow(ctx), opens: ctx.settings.votingOpens, closes: ctx.settings.votingCloses });
+
+/** Is this number on the voters' list, and still unused? Reveals nothing else about the number. */
+export const checkNumber: Handler = async (ctx) => {
+  await guard(ctx);
+  if (votingWindow(ctx) === 'closed') throw new ApiError(409, 'Voting has closed');
+  const phone = await numberFrom(ctx, asBody(ctx.body()).phone);
+  const voter = await ctx.store.getVoter(phone);
+  if (!voter) return fail(ctx, 404, UNKNOWN);
+  if (voter.votedAt) throw new ApiError(409, 'This number has already been used to vote. Thank you!');
+  return ok({ ok: true, window: votingWindow(ctx) });
 };
 
 export const castVotes: Handler = async (ctx) => {
+  await guard(ctx);
   const w = votingWindow(ctx);
   if (w === 'upcoming') throw new ApiError(409, 'Voting has not opened yet');
   if (w === 'closed') throw new ApiError(409, 'Voting has closed');
 
-  const choices = asBody(asBody(ctx.body()).choices);
+  const body = asBody(ctx.body());
+  const phone = await numberFrom(ctx, body.phone);
+  const choices = asBody(body.choices);
   const clean: Record<string, string> = {};
   for (const [categoryId, nomineeId] of Object.entries(choices)) {
     const category = AWARDS.find((c) => c.id === categoryId);
@@ -74,15 +76,15 @@ export const castVotes: Handler = async (ctx) => {
   }
   if (Object.keys(clean).length === 0) throw new ApiError(400, 'Choose at least one nominee before submitting');
 
-  const result = await ctx.store.submitBallot({ userId: ctx.userId, choices: clean, submittedAt: now() });
-  if (result === 'not-verified') throw new ApiError(403, "Please verify your phone number first.");
-  if (result === 'already-voted') throw new ApiError(409, 'Your votes have already been submitted. Thank you!');
-  return ok({ state: 'voted' as const }, 201);
+  const result = await ctx.store.submitBallot(phone, hmac(ctx.settings.voteSecret, `phone:${phone}`), clean, now());
+  if (result === 'unknown') return fail(ctx, 404, UNKNOWN);
+  if (result === 'already-voted') throw new ApiError(409, 'This number has already been used to vote. Thank you!');
+  return ok({ ok: true }, 201);
 };
 
 // -------------------------------------------------------------------- admin
 
-const status = (v: Voter) => (v.votedAt ? ('voted' as const) : v.claimedBy ? ('verified' as const) : ('not-verified' as const));
+const status = (v: Voter) => (v.votedAt ? ('voted' as const) : ('not-voted' as const));
 
 export const adminAwards: Handler = async (ctx) => {
   requireAdmin(ctx);
@@ -94,28 +96,14 @@ export const adminAwards: Handler = async (ctx) => {
   return ok({
     results,
     ballots: ballots.length,
-    voters: {
-      total: voters.length,
-      verified: voters.filter((v) => status(v) !== 'not-verified').length,
-      voted: voters.filter((v) => v.votedAt).length,
-    },
+    voters: { total: voters.length, voted: voters.filter((v) => v.votedAt).length },
   });
 };
 
 export const adminListVoters: Handler = async (ctx) => {
   requireAdmin(ctx);
   const voters = await ctx.store.listVoters();
-  return ok({
-    voters: voters.map((v) => ({
-      phone: v.phone,
-      name: v.name,
-      status: status(v),
-      claimedName: v.claimedName ?? null,
-      claimedEmail: v.claimedEmail ?? null,
-      claimedAt: v.claimedAt ?? null,
-      votedAt: v.votedAt ?? null,
-    })),
-  });
+  return ok({ voters: voters.map((v) => ({ phone: v.phone, name: v.name, status: status(v), votedAt: v.votedAt ?? null })) });
 };
 
 /** Accepts a pasted list: one person per line, a phone number with an optional name, in any common format. */
@@ -151,21 +139,18 @@ export const adminImportVoters: Handler = async (ctx) => {
 async function requireVoter(ctx: Ctx): Promise<Voter> {
   const phone = normalizePhone(ctx.params.phone ?? '');
   const voter = phone ? await ctx.store.getVoter(phone) : null;
-  if (!voter) throw new ApiError(404, 'That number is not on the voters\' list');
+  if (!voter) throw new ApiError(404, "That number is not on the voters' list");
   return voter;
 }
 
-/** release = free a verified number that has not voted (e.g. someone used the wrong account); void = cancel a cast ballot. */
+/** void = cancel a cast ballot so that number can vote again (the ballot is found by the number's keyed hash). */
 export const adminVoterAction: Handler = async (ctx) => {
   requireAdmin(ctx);
+  requireConfigured(ctx);
   const voter = await requireVoter(ctx);
-  const action = asBody(ctx.body()).action;
-  if (action === 'release') {
-    if (!(await ctx.store.releaseVoter(voter.phone))) throw new ApiError(409, 'This number has already voted. Void the ballot first.');
-  } else if (action === 'void') {
-    if (!(await ctx.store.voidBallot(voter.phone))) throw new ApiError(409, 'This number has not voted');
-  } else {
-    throw new ApiError(400, '"action" must be release or void');
+  if (asBody(ctx.body()).action !== 'void') throw new ApiError(400, '"action" must be void');
+  if (!(await ctx.store.voidBallot(voter.phone, hmac(ctx.settings.voteSecret, `phone:${voter.phone}`)))) {
+    throw new ApiError(409, 'This number has not voted');
   }
   return ok({ voter: { phone: voter.phone, status: status((await ctx.store.getVoter(voter.phone))!) } });
 };

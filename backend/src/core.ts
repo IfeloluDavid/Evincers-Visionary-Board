@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { Files } from './files.js';
 import type { Store } from './store.js';
 import { ApiError } from './validate.js';
@@ -13,6 +13,8 @@ export interface Settings {
   /** ISO timestamps bounding awards voting (null = unbounded). */
   votingOpens: string | null;
   votingCloses: string | null;
+  /** Secret used to hash phone numbers and IP addresses. Set by Terraform. Voting is off without it. */
+  voteSecret: string;
   remindersConfigured: boolean;
 }
 
@@ -32,6 +34,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     grantCloses: iso(env.GRANT_CLOSES),
     votingOpens: iso(env.VOTING_OPENS),
     votingCloses: iso(env.VOTING_CLOSES),
+    voteSecret: env.VOTE_SECRET ?? '',
     remindersConfigured: env.REMINDERS_ENABLED === 'true',
   };
 }
@@ -40,10 +43,13 @@ export interface Ctx {
   store: Store;
   files: Files;
   settings: Settings;
+  /** Empty for the public (no sign-in) endpoints. */
   userId: string;
   email: string;
   ownerName: string;
   isAdmin: boolean;
+  /** Caller's IP address (used only, hashed, to slow down guessing on the public endpoints). */
+  ip: string;
   params: Record<string, string>;
   body: () => unknown;
 }
@@ -54,6 +60,9 @@ export type Handler = (ctx: Ctx) => Promise<{ status: number; body?: unknown }>;
 export const newId = () => Date.now().toString(36).padStart(9, '0') + randomBytes(4).toString('hex');
 export const now = () => new Date().toISOString();
 export const ok = (body: unknown, status = 200) => ({ status, body });
+
+/** Keyed hash: stable, but cannot be reversed or recomputed without the secret. */
+export const hmac = (secret: string, value: string) => createHmac('sha256', secret).update(value).digest('hex');
 
 export function requireAdmin(ctx: Ctx): void {
   if (!ctx.isAdmin) throw new ApiError(403, 'This area is for church administrators only');

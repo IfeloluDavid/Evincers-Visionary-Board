@@ -48,6 +48,7 @@ jobs:
           TF_VAR_reminder_from_email: ${{ vars.REMINDER_FROM_EMAIL }}
           TF_VAR_reminder_timezone: ${{ vars.REMINDER_TIMEZONE || 'UTC' }}
           TF_VAR_admin_emails: ${{ vars.ADMIN_EMAILS }}
+          TF_VAR_auto_confirm_signups: ${{ vars.AUTO_CONFIRM_SIGNUPS || 'true' }}
           # Dinner & Awards schedule (West Africa Time, UTC+1). Set the matching repository variable to override.
           TF_VAR_grant_opens: ${{ vars.GRANT_OPENS }}
           TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES || '2026-12-16T23:59:00+01:00' }}

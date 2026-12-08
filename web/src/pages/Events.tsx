@@ -16,7 +16,7 @@ export default function Events() {
   useEffect(() => {
     api.grantConfig().then(setGrant).catch(() => {});
     api.myGrant().then(setMine).catch(() => setMine(null));
-    api.awards().then(setAwards).catch(() => {});
+    api.publicAwards().then(setAwards).catch(() => {});
   }, []);
 
   const days = daysUntil(EVENT.date);
@@ -37,9 +37,7 @@ export default function Events() {
 
   const awardsText = !awards
     ? ''
-    : awards.state === 'voted'
-      ? 'Your votes are in. Thank you!'
-      : awards.window === 'closed'
+    : awards.window === 'closed'
         ? 'Voting has closed.'
         : awards.window === 'upcoming' && awards.opens
           ? `Voting opens ${formatDateTime(awards.opens)}.`
@@ -59,14 +57,10 @@ export default function Events() {
         <section className={`d-card ${canVote ? 'live' : ''}`}>
           <div className="band-icon"><Trophy size={22} aria-hidden /></div>
           <h2 className="dinner-h">Vote for your Evincer</h2>
-          <p>Choose the Evincers who inspire you in each award category. Every member on the church group chat gets one ballot.</p>
+          <p>Choose the Evincers who inspire you in each award category. No account needed: just the phone number you use in the church group chat. Everyone on the list gets one ballot.</p>
           <p className="muted small">{awardsText}</p>
           <div className="actions-left">
-            {awards?.state === 'voted' ? (
-              <Link to="/vote" className="btn">See my confirmation</Link>
-            ) : canVote ? (
-              <Link to="/vote" className="btn primary">Vote now</Link>
-            ) : null}
+            {canVote ? <Link to="/vote" className="btn primary">Vote now</Link> : null}
           </div>
         </section>
 

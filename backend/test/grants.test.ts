@@ -13,6 +13,7 @@ const OPEN: Settings = {
   grantCloses: null,
   votingOpens: null,
   votingCloses: null,
+  voteSecret: 'test-secret',
   remindersConfigured: false,
 };
 

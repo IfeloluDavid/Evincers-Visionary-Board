@@ -33,6 +33,11 @@ resource "aws_cognito_user_pool" "main" {
     email_message        = "Welcome to the Evincers Vision Board! Your verification code is {####}"
   }
 
+  # Confirms new sign-ups immediately (no emailed code); see presignup.tf.
+  lambda_config {
+    pre_sign_up = aws_lambda_function.pre_signup.arn
+  }
+
   # Cognito's built-in sender is capped at 50 emails/day. Before a church-wide
   # launch, switch to SES (email_sending_account = "DEVELOPER" + source_arn).
   email_configuration {

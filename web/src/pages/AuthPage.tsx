@@ -24,7 +24,7 @@ export default function AuthPage() {
   // Where they were headed before being asked to sign in (e.g. a shared voting or grant link).
   const [returnTo] = useState(readReturnTo);
   const dinner = DINNER_PATHS.test(returnTo);
-  const purpose = returnTo.startsWith('/vote') ? 'to vote for your Evincer' : returnTo.startsWith('/grants') ? 'to apply for the business grant' : 'to continue';
+  const purpose = returnTo.startsWith('/grants') ? 'to apply for the business grant' : 'to continue';
   useEffect(() => {
     document.body.classList.toggle('theme-dinner', dinner);
     return () => document.body.classList.remove('theme-dinner');
@@ -77,11 +77,17 @@ export default function AuthPage() {
             throw err;
           }
           break;
-        case 'signup':
-          await auth.signUp(email, password, name);
-          setInfo(`We sent a verification code to ${email}.`);
-          go('confirm');
+        case 'signup': {
+          const confirmed = await auth.signUp(email, password, name);
+          if (confirmed) {
+            // No emailed code needed: sign them straight in.
+            setSession(await auth.signIn(email, password));
+          } else {
+            setInfo(`We sent a verification code to ${email}.`);
+            go('confirm');
+          }
           break;
+        }
         case 'confirm':
           await auth.confirmSignUp(email, code);
           setSession(await auth.signIn(email, password));
@@ -105,7 +111,7 @@ export default function AuthPage() {
     <div className="auth-wrap">
       <section className="auth-hero">
         {dinner ? (
-          <div className="hero-inner dinner-auth"><DinnerHero compact tagline="Vote for your Evincer and apply for the business grant." /></div>
+          <div className="hero-inner dinner-auth"><DinnerHero compact tagline="Apply for the business grant and take part in the Dinner & Awards Night." /></div>
         ) : (
           <>
         <Swoosh className="hero-swoosh" />

@@ -16,7 +16,7 @@ import { computeJourney } from './journey.js';
 import type { Store } from './store.js';
 import { LIMITS, type Gratitude, type PublicVision, type Step, type Vision } from './types.js';
 import { verseForDay } from './verses.js';
-import { adminAwards, adminDeleteVoter, adminImportVoters, adminListVoters, adminVoterAction, awardsInfo, castVotes, verifyVoter } from './voting.js';
+import { adminAwards, adminDeleteVoter, adminImportVoters, adminListVoters, adminVoterAction, castVotes, checkNumber, publicAwards } from './voting.js';
 
 export { newId };
 
@@ -274,14 +274,21 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['GET', '/admin/grants/:userId', adminGetGrant],
   ['PUT', '/admin/grants/:userId/review', adminReviewGrant],
   ['PATCH', '/admin/grants/:userId', adminSetGrantStatus],
-  ['GET', '/awards', awardsInfo],
-  ['POST', '/awards/verify', verifyVoter],
-  ['POST', '/awards/vote', castVotes],
   ['GET', '/admin/awards', adminAwards],
   ['GET', '/admin/voters', adminListVoters],
   ['POST', '/admin/voters', adminImportVoters],
   ['PATCH', '/admin/voters/:phone', adminVoterAction],
   ['DELETE', '/admin/voters/:phone', adminDeleteVoter],
+];
+
+/**
+ * Endpoints anyone can call without signing in (voting needs only a phone number on the voters' list).
+ * Everything else requires a verified sign-in. Keep this list short, and mirror it in infra/terraform/api.tf.
+ */
+const publicRoutes: Array<[method: string, pattern: string, handler: Handler]> = [
+  ['GET', '/public/awards', publicAwards],
+  ['POST', '/public/awards/check', checkNumber],
+  ['POST', '/public/awards/vote', castVotes],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {
@@ -325,42 +332,47 @@ export async function handle(
   deps: Deps = {},
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    // The JWT authorizer has already verified the token; we only read its claims.
+    const method = event.requestContext.http.method;
+    const path = event.rawPath.replace(/\/+$/, '') || '/';
+    const settings = deps.settings ?? settingsFromEnv();
+    const ip = (event.requestContext.http as { sourceIp?: string }).sourceIp ?? '';
+    const body = () => {
+      if (!event.body) throw new ApiError(400, 'Request body is required');
+      const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        throw new ApiError(400, 'Request body is not valid JSON');
+      }
+    };
+
+    // 1. Public endpoints: no sign-in, no identity.
+    for (const [m, pattern, handler] of publicRoutes) {
+      if (m !== method) continue;
+      const params = match(pattern, path);
+      if (!params) continue;
+      const result = await handler({
+        store, files: deps.files ?? noFiles, settings, userId: '', email: '', ownerName: '', isAdmin: false, ip, params, body,
+      });
+      return json(result.status, result.body);
+    }
+
+    // 2. Everything else needs a signed-in member. The JWT authorizer has already verified the token; we only read its claims.
     const claims = (event.requestContext as { authorizer?: { jwt?: { claims?: Record<string, unknown> } } })
       .authorizer?.jwt?.claims;
     const userId = typeof claims?.sub === 'string' ? claims.sub : undefined;
     if (!userId) throw new ApiError(401, 'Unauthorized');
     const email = typeof claims?.email === 'string' ? claims.email : '';
-    const settings = deps.settings ?? settingsFromEnv();
     // Admin = a verified email address on the ADMIN_EMAILS list (set in Terraform).
     const isAdmin = String(claims?.email_verified) === 'true' && settings.adminEmails.includes(email.toLowerCase());
     const ownerName = String(claims?.name ?? claims?.email ?? 'Church member').split('@')[0]!.slice(0, 60);
-
-    const method = event.requestContext.http.method;
-    const path = event.rawPath.replace(/\/+$/, '') || '/';
 
     for (const [m, pattern, handler] of routes) {
       if (m !== method) continue;
       const params = match(pattern, path);
       if (!params) continue;
       const result = await handler({
-        store,
-        files: deps.files ?? noFiles,
-        settings,
-        userId,
-        email,
-        ownerName,
-        isAdmin,
-        params,
-        body: () => {
-          if (!event.body) throw new ApiError(400, 'Request body is required');
-          const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
-          try {
-            return JSON.parse(raw);
-          } catch {
-            throw new ApiError(400, 'Request body is not valid JSON');
-          }
-        },
+        store, files: deps.files ?? noFiles, settings, userId, email, ownerName, isAdmin, ip, params, body,
       });
       return json(result.status, result.body);
     }

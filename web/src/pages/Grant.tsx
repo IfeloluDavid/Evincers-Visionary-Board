@@ -155,6 +155,7 @@ export default function Grant() {
         <ThankYou title="Application received">
           <p>Thank you for applying. Our panel will review every application, and the selected businesses will be announced at the Dinner &amp; Awards Night.</p>
           <p>You can still edit your application until applications close.</p>
+          <p className="muted small">Meanwhile, your Vision Board is ready for your own goals for the season ahead.</p>
         </ThankYou>
       </>
     );
@@ -264,7 +265,7 @@ export default function Grant() {
           <li><b>Capacity.</b> Show us what your business can do today.</li>
           <li><b>Progress.</b> How has the business grown recently?</li>
           <li><b>Expansion.</b> Where will this grant take you next?</li>
-          <li><b>Your customers.</b> Who you serve, and how they experience your business.</li>
+          <li><b>Your customers.</b> Who you serve, and how many keep coming back.</li>
         </ul>
         <p>
           The grant comes in three tiers: <b>₦100,000</b>, <b>₦70,000</b> and <b>₦50,000</b>.
@@ -287,7 +288,7 @@ export default function Grant() {
               <Field label="Where are you based?"><input value={form.location} maxLength={120} onChange={(e) => set('location', e.target.value)} /></Field>
               <Field label="Phone number"><input type="tel" value={form.phone} maxLength={30} onChange={(e) => set('phone', e.target.value)} /></Field>
             </div>
-            <Field label="What does your business do?"><textarea rows={4} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
+            <Field label="What does your business do?"><textarea rows={4} maxLength={2000} placeholder="e.g. We bake and deliver cakes, small chops and pastries for birthdays, weddings and office events." value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
@@ -300,8 +301,8 @@ export default function Grant() {
                 <input type="number" min={0} step={1} inputMode="numeric" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
               </Field>
             </div>
-            <Field label="Tell us about your customers" hint="(who they are, how many are regulars)">
-              <textarea rows={3} maxLength={1000} value={form.customerNotes} onChange={(e) => set('customerNotes', e.target.value)} />
+            <Field label="Who are your customers?" hint="(optional, one or two sentences)">
+              <textarea rows={3} maxLength={1000} placeholder="e.g. Mostly working women in Ibadan who buy ready-to-wear outfits for work and church. About 30 of them order every month." value={form.customerNotes} onChange={(e) => set('customerNotes', e.target.value)} />
             </Field>
             <div className="row">
               <Field label="People working in the business" hint="(including you)">
@@ -368,15 +369,15 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={Rocket} title="Capacity, progress & expansion" hint="Show us what you can do" />
             <Field label="Display your capacity" hint="(what can the business deliver today? equipment, team, output)">
-              <textarea rows={4} maxLength={2000} value={form.capacity} onChange={(e) => set('capacity', e.target.value)} />
+              <textarea rows={4} maxLength={2000} placeholder="e.g. Two ovens, one mixer and a team of three. We can make about 40 cakes a week and deliver within Ibadan." value={form.capacity} onChange={(e) => set('capacity', e.target.value)} />
             </Field>
             <Field label="Progress in the current business" hint="(what has changed in the last 12 months?)">
-              <textarea rows={4} maxLength={2000} value={form.progress} onChange={(e) => set('progress', e.target.value)} />
+              <textarea rows={4} maxLength={2000} placeholder="e.g. We moved from a home kitchen to a rented shop, doubled our orders and now take weekly corporate orders." value={form.progress} onChange={(e) => set('progress', e.target.value)} />
             </Field>
             <Field label="Expansion plans" hint="(where will the business go next?)">
-              <textarea rows={4} maxLength={2000} value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
+              <textarea rows={4} maxLength={2000} placeholder="e.g. Open a second outlet, buy a delivery bike and start selling through Instagram and WhatsApp." value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
             </Field>
-            <Field label="What would the grant be used for?"><textarea rows={3} maxLength={1500} value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
+            <Field label="What would the grant be used for?"><textarea rows={3} maxLength={1500} placeholder="e.g. A bigger oven (₦X), packaging (₦Y) and ingredients for the first three months (₦Z)." value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">

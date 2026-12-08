@@ -1,7 +1,9 @@
 import { Check, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import * as auth from '../auth';
+import { useAuth } from '../AuthContext';
 import { DinnerHero, ThankYou } from '../components/Dinner';
 import { formatDateTime } from '../lib';
 import type { AwardCategory, AwardsInfo, Nominee } from '../types';
@@ -62,6 +64,65 @@ function Review({ categories, choices, onBack, onSubmit, busy }: {
   );
 }
 
+/** Offered once the votes are in: one short form that also opens their personal Vision Board. */
+function AccountInvite() {
+  const { setSession } = useAuth();
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      if (await auth.signUp(email, password, name)) {
+        setSession(await auth.signIn(email, password));
+        navigate('/');
+      } else {
+        setNeedsCode(true);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (needsCode) {
+    return (
+      <section className="d-card">
+        <h2 className="dinner-h">Check your email</h2>
+        <p>We sent a code to {email}. <Link to="/login">Sign in</Link> to enter it and open your Vision Board.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="d-card invite" aria-label="Create your Vision Board account">
+      <h2 className="dinner-h">Your own Vision Board</h2>
+      <p>Write down your goals, break them into steps and track your progress through the season. It is free, takes about 30 seconds, and you will not have to sign up again later.</p>
+      <form className="stack" onSubmit={(e) => void create(e)}>
+        <label>Your name<input required maxLength={60} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>Email<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label>
+          Password
+          <input required type="password" minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <small className="muted">At least 10 characters, with upper and lower case letters and a number.</small>
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="actions-left">
+          <button className="btn primary" disabled={busy}>{busy ? 'One moment…' : 'Create my account'}</button>
+          <Link to="/login" className="btn ghost">I already have an account</Link>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 /** Public page: anyone can open it, and a phone number on the church group list is all that is needed to vote. */
 export default function Vote() {
   const [info, setInfo] = useState<AwardsInfo | null>(null);
@@ -73,6 +134,7 @@ export default function Vote() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reviewing, setReviewing] = useState(false);
   const [done, setDone] = useState(false);
+  const { session } = useAuth();
 
   useEffect(() => {
     api.publicAwards().then(setInfo).catch((e: Error) => setError(e.message));
@@ -132,11 +194,12 @@ export default function Vote() {
       {error && <p className="error banner" role="alert">{error}</p>}
 
       {done && (
-        <ThankYou title="Thank you for voting!">
+        <ThankYou title="Thank you for voting!" auto={!!session}>
           <p>Your votes have been recorded. The winners will be announced at the Dinner &amp; Awards Night on 20 December.</p>
           <p className="muted small">While you are here, why not write down your own vision for the season ahead?</p>
         </ThankYou>
       )}
+      {done && !session && <AccountInvite />}
 
       {closed && (
         <section className="empty">

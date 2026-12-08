@@ -233,3 +233,5 @@ html:has(body.theme-dinner) { background: #0b0705; }
   .v-step { gap: 0.3rem; padding: 0.3rem 0.5rem; font-size: 0.72rem; white-space: nowrap; }
   .v-step b { width: 1.2rem; height: 1.2rem; font-size: 0.7rem; }
 }
+
+.invite form label { color: var(--text); }

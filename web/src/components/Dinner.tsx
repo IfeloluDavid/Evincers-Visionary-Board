@@ -48,10 +48,10 @@ export function Ribbon({ children }: { children: ReactNode }) {
  * Shown when a member has finished (voting or applying). After a few seconds it takes them to their Vision Board,
  * unless they choose to stay.
  */
-export function ThankYou({ title, children, seconds = 12 }: { title: string; children: ReactNode; seconds?: number }) {
+export function ThankYou({ title, children, seconds = 12, auto = true }: { title: string; children: ReactNode; seconds?: number; auto?: boolean }) {
   const navigate = useNavigate();
   const [left, setLeft] = useState(seconds);
-  const [stay, setStay] = useState(false);
+  const [stay, setStay] = useState(!auto);
 
   useEffect(() => {
     if (stay) return;
@@ -68,13 +68,17 @@ export function ThankYou({ title, children, seconds = 12 }: { title: string; chi
       <Star className="s0" />
       <h2>{title}</h2>
       <div className="thanks-body">{children}</div>
-      <p className="muted small">
-        {stay ? 'You can head to your Vision Board whenever you like.' : `Taking you to your Vision Board in ${left} second${left === 1 ? '' : 's'}…`}
-      </p>
-      <div className="actions-left">
-        <Link to="/" className="btn primary">Go to my Vision Board</Link>
-        {!stay && <button className="btn ghost" onClick={() => setStay(true)}>Stay here</button>}
-      </div>
+      {auto && (
+        <>
+          <p className="muted small">
+            {stay ? 'You can head to your Vision Board whenever you like.' : `Taking you to your Vision Board in ${left} second${left === 1 ? '' : 's'}…`}
+          </p>
+          <div className="actions-left">
+            <Link to="/" className="btn primary">Go to my Vision Board</Link>
+            {!stay && <button className="btn ghost" onClick={() => setStay(true)}>Stay here</button>}
+          </div>
+        </>
+      )}
     </section>
   );
 }

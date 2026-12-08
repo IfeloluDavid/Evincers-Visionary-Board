@@ -267,8 +267,7 @@ export default function Grant() {
           <li><b>Your customers.</b> Who you serve, and how they experience your business.</li>
         </ul>
         <p>
-          The grant comes in three tiers: <b>₦100,000</b>, <b>₦70,000</b> and <b>₦50,000</b>. Our panel decides who receives
-          which, so there is no amount to request.
+          The grant comes in three tiers: <b>₦100,000</b>, <b>₦70,000</b> and <b>₦50,000</b>.
         </p>
         <p className="muted small">
           You will need a short video of you telling your business story, a proposal document, and (if you can) your

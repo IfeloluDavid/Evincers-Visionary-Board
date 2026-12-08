@@ -6,8 +6,8 @@ export function createMemoryStore(): Store {
   const steps = new Map<string, Step>(); // `${userId}|${visionId}|${id}`
   const profiles = new Map<string, Profile>();
   const voters = new Map<string, Voter>(); // by canonical phone
-  const links = new Map<string, string>(); // userId -> phone they verified with
-  const ballots = new Map<string, Ballot>(); // by userId
+  const ballots = new Map<string, Ballot>(); // by voterKey
+  const attempts = new Map<string, number>(); // `${key}|${windowId}`
   const grants = new Map<string, GrantApplication>();
   const grantReviews = new Map<string, GrantReview>(); // `${applicantId}|${reviewerId}`
   const gratitude = new Map<string, Gratitude>(); // `${userId}|${id}`
@@ -96,55 +96,32 @@ export function createMemoryStore(): Store {
       return v ? { ...v } : null;
     },
     async deleteVoter(phone) {
-      const v = voters.get(phone);
-      if (v?.claimedBy) links.delete(v.claimedBy);
       voters.delete(phone);
     },
-    async getVoterLink(userId) {
-      return links.get(userId) ?? null;
-    },
-    async claimVoter(userId, who, phone) {
+    async submitBallot(phone, voterKey, choices, votedAt) {
       const v = voters.get(phone);
       if (!v) return 'unknown';
-      const link = links.get(userId);
-      if (link && link !== phone) return 'linked-elsewhere';
-      if (v.claimedBy && v.claimedBy !== userId) return 'taken';
-      Object.assign(v, { claimedBy: userId, claimedName: who.name, claimedEmail: who.email, claimedAt: v.claimedAt ?? new Date().toISOString() });
-      links.set(userId, phone);
+      if (v.votedAt || ballots.has(voterKey)) return 'already-voted';
+      v.votedAt = votedAt;
+      ballots.set(voterKey, { voterKey, choices: { ...choices } });
       return 'ok';
-    },
-    async releaseVoter(phone) {
-      const v = voters.get(phone);
-      if (!v) return true;
-      if (v.votedAt) return false;
-      if (v.claimedBy) links.delete(v.claimedBy);
-      delete v.claimedBy;
-      delete v.claimedName;
-      delete v.claimedEmail;
-      delete v.claimedAt;
-      return true;
-    },
-    async submitBallot(b) {
-      const phone = links.get(b.userId);
-      const v = phone ? voters.get(phone) : undefined;
-      if (!phone || !v || v.claimedBy !== b.userId) return 'not-verified';
-      if (v.votedAt || ballots.has(b.userId)) return 'already-voted';
-      v.votedAt = b.submittedAt;
-      ballots.set(b.userId, { ...structuredClone(b), phone });
-      return 'ok';
-    },
-    async getBallot(userId) {
-      return ballots.get(userId) ?? null;
     },
     async listBallots() {
-      return [...ballots.values()].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+      return [...ballots.values()].map((b) => ({ ...b, choices: { ...b.choices } }));
     },
-    async voidBallot(phone) {
+    async voidBallot(phone, voterKey) {
       const v = voters.get(phone);
-      if (!v?.votedAt || !v.claimedBy) return false;
-      ballots.delete(v.claimedBy);
+      if (!v?.votedAt) return false;
+      ballots.delete(voterKey);
       delete v.votedAt;
       return true;
+    },
+    async countAttempts(key, windowId) {
+      return attempts.get(`${key}|${windowId}`) ?? 0;
+    },
+    async addAttempt(key, windowId) {
+      const k = `${key}|${windowId}`;
+      attempts.set(k, (attempts.get(k) ?? 0) + 1);
     },
     async listShared(limit) {
       return [...visions.values()]

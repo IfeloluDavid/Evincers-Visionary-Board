@@ -1,5 +1,5 @@
 import { CalendarHeart, Flame, HandCoins, Heart, LayoutGrid, Mail, Route as RouteIcon, Trophy, Users } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import { Logo } from './components/Logo';
@@ -110,6 +110,32 @@ function Frame() {
   );
 }
 
+/** The voting page is open to everyone: a lighter event frame with no member menu and no sign-in. */
+function PublicFrame({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  useEffect(() => {
+    document.body.classList.add('theme-dinner');
+    return () => document.body.classList.remove('theme-dinner');
+  }, []);
+  return (
+    <>
+      <header className="topbar no-print">
+        <NavLink to="/vote" className="brand" aria-label="Evincers Dinner and Awards Night">
+          <Logo sub="Dinner & Awards" />
+        </NavLink>
+        <div className="who">
+          <NavLink to={session ? '/' : '/login'} className="btn ghost sm">{session ? 'My Vision Board' : 'Sign in'}</NavLink>
+        </div>
+      </header>
+      <main className="page">{children}</main>
+      <footer className="foot no-print">
+        <span className="script">Glow Up</span>
+        <span className="muted">Evincers · RCCG Rhema Chapel · Dinner &amp; Awards Night · 20 December 2026</span>
+      </footer>
+    </>
+  );
+}
+
 function Shell() {
   const { session, loading } = useAuth();
   const location = useLocation();
@@ -133,6 +159,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<AuthPage />} />
+            <Route path="/vote" element={<PublicFrame><Vote /></PublicFrame>} />
             <Route element={<Shell />}>
               <Route index element={<Board />} />
               <Route path="vision/:id" element={<VisionPage />} />
@@ -141,7 +168,6 @@ export default function App() {
               <Route path="community" element={<Community />} />
               <Route path="events" element={<Events />} />
               <Route path="grants" element={<Grant />} />
-              <Route path="vote" element={<Vote />} />
               <Route path="admin/awards" element={<AdminAwards />} />
               <Route path="admin/grants" element={<AdminGrants />} />
               <Route path="admin/grants/:userId" element={<AdminGrantDetailPage />} />

@@ -225,3 +225,11 @@ html:has(body.theme-dinner) { background: #0b0705; }
   .star.s2 { right: -0.2rem; top: 7rem; width: 1.5rem; height: 1.5rem; }
   .dinner-hero.compact .star.s1 { top: 0.6rem; left: -0.3rem; }
 }
+
+.privacy { padding: 0.8rem 1rem; border-left: 3px solid var(--gold); background: rgb(233 185 73 / 7%); border-radius: 0 12px 12px 0; font-size: 0.88rem; line-height: 1.5; color: var(--muted); }
+
+@media (max-width: 480px) {
+  .v-steps { gap: 0.3rem; flex-wrap: nowrap; }
+  .v-step { gap: 0.3rem; padding: 0.3rem 0.5rem; font-size: 0.72rem; white-space: nowrap; }
+  .v-step b { width: 1.2rem; height: 1.2rem; font-size: 0.7rem; }
+}

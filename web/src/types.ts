@@ -251,29 +251,22 @@ export interface AwardCategory {
   title: string;
   nominees: Nominee[];
 }
-export type VoterState = 'unverified' | 'verified' | 'voted';
 export interface AwardsInfo {
   categories: AwardCategory[];
   window: GrantWindow;
   opens: string | null;
   closes: string | null;
-  state: VoterState;
-  /** Masked, e.g. +234••••••3779 */
-  phone: string | null;
 }
 
 export interface AdminAwards {
   results: { id: string; title: string; totalVotes: number; nominees: (Nominee & { votes: number })[] }[];
   ballots: number;
-  voters: { total: number; verified: number; voted: number };
+  voters: { total: number; voted: number };
 }
 
 export interface VoterRow {
   phone: string;
   name: string;
-  status: 'not-verified' | 'verified' | 'voted';
-  claimedName: string | null;
-  claimedEmail: string | null;
-  claimedAt: string | null;
+  status: 'not-voted' | 'voted';
   votedAt: string | null;
 }

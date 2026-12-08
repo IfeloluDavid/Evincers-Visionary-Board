@@ -45,6 +45,12 @@ export default function Settings() {
 
       <section className="card-plain">
         <Band icon={BellRing} title="Email reminders" hint="How often should we check in?" />
+        {session && !session.emailVerified && (
+          <p className="notice">
+            Your email address has not been confirmed, so reminder emails cannot be sent to you. Your choice below is saved
+            in case that changes.
+          </p>
+        )}
         {me && !me.remindersConfigured && (
           <p className="notice">
             Reminder emails have not been switched on for this church yet, so nothing will be sent. Your choice below is

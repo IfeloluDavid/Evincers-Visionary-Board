@@ -1,4 +1,4 @@
-// Bundles the two Lambdas: dist/index.mjs (API) and dist/reminders.mjs (scheduled emails). The DynamoDB, SES and Cognito SDK clients ship with the
+// Bundles the Lambdas: dist/index.mjs (API), dist/reminders.mjs (scheduled emails), dist/preSignup.mjs (Cognito hook). The DynamoDB, SES and Cognito SDK clients ship with the
 // nodejs22.x Lambda runtime, so they are left external to keep the zip small.
 import { build } from 'esbuild';
 import { rmSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { rmSync } from 'node:fs';
 rmSync('dist', { recursive: true, force: true });
 
 await build({
-  entryPoints: { index: 'src/lambda.ts', reminders: 'src/remindersLambda.ts' },
+  entryPoints: { index: 'src/lambda.ts', reminders: 'src/remindersLambda.ts', preSignup: 'src/preSignup.ts' },
   outdir: 'dist',
   outExtension: { '.js': '.mjs' },
   bundle: true,

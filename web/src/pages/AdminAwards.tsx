@@ -8,8 +8,8 @@ import { formatDateTime } from '../lib';
 import { useToast } from '../Toast';
 import type { AdminAwards as Awards, VoterRow } from '../types';
 
-const STATUS_LABEL = { 'not-verified': 'Not verified', verified: 'Verified, not voted', voted: 'Voted' } as const;
-const FILTERS = ['all', 'not-verified', 'verified', 'voted'] as const;
+const STATUS_LABEL = { 'not-voted': 'Not voted yet', voted: 'Voted' } as const;
+const FILTERS = ['all', 'not-voted', 'voted'] as const;
 type Filter = (typeof FILTERS)[number];
 
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -54,7 +54,7 @@ export default function AdminAwards() {
     return (voters ?? []).filter(
       (v) =>
         (filter === 'all' || v.status === filter) &&
-        (!q || v.name.toLowerCase().includes(q) || v.phone.includes(q.replace(/\s/g, '')) || (v.claimedEmail ?? '').toLowerCase().includes(q)),
+        (!q || v.name.toLowerCase().includes(q) || v.phone.includes(q.replace(/\s/g, ''))),
     );
   }, [voters, filter, query]);
 
@@ -86,11 +86,10 @@ export default function AdminAwards() {
     }
   }
 
-  async function act(v: VoterRow, action: 'release' | 'void' | 'remove') {
+  async function act(v: VoterRow, action: 'void' | 'remove') {
     const who = v.name || v.phone;
     const ask = {
-      release: `Free ${who}'s number? Whoever verified with it will have to verify again.`,
-      void: `Cancel ${who}'s ballot? Their votes are removed and they can vote again.`,
+      void: `Cancel the ballot cast with ${who}'s number? Those votes are removed and the number can vote again.`,
       remove: `Remove ${who} from the voters' list?`,
     }[action];
     if (!window.confirm(ask)) return;
@@ -110,14 +109,13 @@ export default function AdminAwards() {
     <>
       <header className="page-head">
         <h1 className="script-title">Awards <span>&amp; Voters</span></h1>
-        <p className="muted">Results are visible only to administrators until you announce the winners.</p>
+        <p className="muted">Results are visible only to administrators until you announce the winners. Ballots are anonymous: you can see who has voted, never who they chose.</p>
       </header>
       <AdminNav />
       {error && <p className="error banner" role="alert">{error}</p>}
 
       <section className="stat-row" aria-label="Turnout">
         <div className="stat"><strong>{data?.voters.total ?? '–'}</strong><span>on the voters&rsquo; list</span></div>
-        <div className="stat"><strong>{data?.voters.verified ?? '–'}</strong><span>verified</span></div>
         <div className="stat"><strong>{data?.voters.voted ?? '–'}</strong><span>voted</span></div>
         <div className="stat"><strong>{data ? `${turnout}%` : '–'}</strong><span>turnout</span></div>
       </section>
@@ -186,7 +184,7 @@ export default function AdminAwards() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Name</th><th>Phone</th><th>Status</th><th>Verified as</th><th>Voted</th><th /></tr>
+                <tr><th>Name</th><th>Phone</th><th>Status</th><th>Voted at</th><th /></tr>
               </thead>
               <tbody>
                 {shown.map((v) => (
@@ -194,11 +192,9 @@ export default function AdminAwards() {
                     <td><strong>{v.name || '(no name)'}</strong></td>
                     <td>{v.phone}</td>
                     <td><span className={`badge vs-${v.status}`}>{STATUS_LABEL[v.status]}</span></td>
-                    <td>{v.claimedName ? <>{v.claimedName}<small className="muted">{v.claimedEmail}</small></> : <span className="muted">–</span>}</td>
                     <td>{v.votedAt ? formatDateTime(v.votedAt) : <span className="muted">–</span>}</td>
                     <td>
                       <div className="cell-actions">
-                        {v.status === 'verified' && <button className="btn sm" onClick={() => void act(v, 'release')}>Free number</button>}
                         {v.status === 'voted' && <button className="btn sm" onClick={() => void act(v, 'void')}>Void ballot</button>}
                         {v.status !== 'voted' && <button className="btn ghost sm" onClick={() => void act(v, 'remove')}>Remove</button>}
                       </div>

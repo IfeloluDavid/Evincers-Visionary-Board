@@ -89,6 +89,7 @@ resource "aws_lambda_function" "api" {
       GRANT_CLOSES      = var.grant_closes
       VOTING_OPENS      = var.voting_opens
       VOTING_CLOSES     = var.voting_closes
+      VOTE_SECRET       = random_password.vote_secret.result
     }
   }
 
@@ -124,9 +125,6 @@ locals {
     "GET /admin/grants/{userId}",
     "PUT /admin/grants/{userId}/review",
     "PATCH /admin/grants/{userId}",
-    "GET /awards",
-    "POST /awards/verify",
-    "POST /awards/vote",
     "GET /admin/awards",
     "GET /admin/voters",
     "POST /admin/voters",
@@ -176,6 +174,31 @@ resource "aws_apigatewayv2_route" "api" {
   target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
   authorization_type = "JWT"
   authorizer_id      = aws_apigatewayv2_authorizer.cognito.id
+}
+
+# Voting needs only a phone number on the voters' list, so these three routes are open to anyone (no sign-in).
+# Keep in sync with publicRoutes in backend/src/handler.ts. Everything else above requires a Cognito token.
+locals {
+  public_routes = [
+    "GET /public/awards",
+    "POST /public/awards/check",
+    "POST /public/awards/vote",
+  ]
+}
+
+resource "aws_apigatewayv2_route" "public" {
+  for_each = toset(local.public_routes)
+
+  api_id             = aws_apigatewayv2_api.http.id
+  route_key          = each.value
+  target             = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+  authorization_type = "NONE"
+}
+
+# Secret used to hash voters' phone numbers (so a ballot cannot be traced back) and callers' IP addresses.
+resource "random_password" "vote_secret" {
+  length  = 48
+  special = false
 }
 
 resource "aws_cloudwatch_log_group" "api_access" {

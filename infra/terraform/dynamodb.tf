@@ -36,4 +36,10 @@ resource "aws_dynamodb_table" "main" {
   point_in_time_recovery {
     enabled = true
   }
+
+  # Lets short-lived items (the failed-guess counters for public voting) delete themselves.
+  ttl {
+    attribute_name = "ttl"
+    enabled        = true
+  }
 }

@@ -43,6 +43,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data;
 }
 
+/** For the voting page: no account needed, so no token is sent and a failure never bounces the visitor to sign-in. */
+async function publicRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(config().apiUrl + path, {
+      method,
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
+  }
+  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) throw new ApiError(data.error ?? `Request failed (${res.status})`, res.status);
+  return data;
+}
+
 export const api = {
   listVisions: () => request<{ visions: Vision[] }>('GET', '/visions').then((r) => r.visions),
   createVision: (input: VisionInput) => request<{ vision: Vision }>('POST', '/visions', input).then((r) => r.vision),
@@ -83,15 +100,16 @@ export const api = {
   adminSetStatus: (userId: string, change: { status?: GrantStatus; tier?: GrantTier | null }) =>
     request<unknown>('PATCH', `/admin/grants/${encodeURIComponent(userId)}`, change),
 
-  awards: () => request<AwardsInfo>('GET', '/awards'),
-  verifyVoter: (phone: string) => request<{ state: AwardsInfo['state']; phone: string }>('POST', '/awards/verify', { phone }),
-  castVotes: (choices: Record<string, string>) => request<{ state: 'voted' }>('POST', '/awards/vote', { choices }),
+  // voting: public, no account
+  publicAwards: () => publicRequest<AwardsInfo>('GET', '/public/awards'),
+  checkNumber: (phone: string) => publicRequest<{ ok: true; window: AwardsInfo['window'] }>('POST', '/public/awards/check', { phone }),
+  castVotes: (phone: string, choices: Record<string, string>) => publicRequest<{ ok: true }>('POST', '/public/awards/vote', { phone, choices }),
 
   adminAwards: () => request<AdminAwards>('GET', '/admin/awards'),
   adminVoters: () => request<{ voters: VoterRow[] }>('GET', '/admin/voters').then((r) => r.voters),
   importVoters: (text: string) =>
     request<{ added: number; alreadyOnList: number; invalid: string[]; invalidCount: number }>('POST', '/admin/voters', { text }),
-  voterAction: (phone: string, action: 'release' | 'void') =>
+  voterAction: (phone: string, action: 'void') =>
     request<unknown>('PATCH', `/admin/voters/${encodeURIComponent(phone)}`, { action }),
   deleteVoter: (phone: string) => request<void>('DELETE', `/admin/voters/${encodeURIComponent(phone)}`),
 };

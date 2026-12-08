@@ -11,6 +11,8 @@ export interface Session {
   idToken: string;
   email: string;
   name: string;
+  /** false for accounts confirmed without an emailed code (they get no reminder emails). */
+  emailVerified: boolean;
 }
 
 /** Cognito errors carry a machine-readable `code`; keep it so the UI can branch on it. */
@@ -34,8 +36,13 @@ const getPool = () =>
 const userFor = (email: string) => new CognitoUser({ Username: email.trim().toLowerCase(), Pool: getPool() });
 
 function toSession(s: CognitoUserSession): Session {
-  const p = s.getIdToken().payload as { email?: string; name?: string };
-  return { idToken: s.getIdToken().getJwtToken(), email: p.email ?? '', name: p.name ?? p.email?.split('@')[0] ?? 'Friend' };
+  const p = s.getIdToken().payload as { email?: string; name?: string; email_verified?: boolean | string };
+  return {
+    idToken: s.getIdToken().getJwtToken(),
+    email: p.email ?? '',
+    name: p.name ?? p.email?.split('@')[0] ?? 'Friend',
+    emailVerified: String(p.email_verified) === 'true',
+  };
 }
 
 // ---------------------------------------------------------- dev mode (no AWS)
@@ -54,18 +61,19 @@ function readDev(): Session | null {
 
 // ------------------------------------------------------------------ public API
 
-export async function signUp(email: string, password: string, name: string): Promise<void> {
+/** Resolves true when the account is already confirmed (no emailed code needed), false when a code was sent. */
+export async function signUp(email: string, password: string, name: string): Promise<boolean> {
   if (config().devMode) {
     localStorage.setItem(DEV_KEY + ':pending', JSON.stringify({ email, name }));
-    return;
+    return true;
   }
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<boolean>((resolve, reject) => {
     getPool().signUp(
       email.trim().toLowerCase(),
       password,
       [new CognitoUserAttribute({ Name: 'name', Value: name.trim() })],
       [],
-      (err) => (err ? reject(wrap(err)) : resolve()),
+      (err, result) => (err ? reject(wrap(err)) : resolve(result?.userConfirmed === true)),
     );
   });
 }
@@ -88,7 +96,7 @@ export async function signIn(email: string, password: string): Promise<Session> 
   if (config().devMode) {
     const pending = JSON.parse(localStorage.getItem(DEV_KEY + ':pending') ?? 'null') as { name?: string } | null;
     const name = pending?.name ?? email.split('@')[0] ?? 'Friend';
-    const s: Session = { idToken: devToken(email, name), email, name };
+    const s: Session = { idToken: devToken(email, name), email, name, emailVerified: true };
     localStorage.setItem(DEV_KEY, JSON.stringify(s));
     return s;
   }

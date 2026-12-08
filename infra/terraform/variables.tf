@@ -117,3 +117,9 @@ variable "voting_closes" {
   type        = string
   default     = ""
 }
+
+variable "auto_confirm_signups" {
+  description = "true = new members are confirmed immediately without an emailed code (works around Cognito's ~50 emails/day limit). Their email addresses stay unverified; administrator addresses always still need the emailed code."
+  type        = bool
+  default     = true
+}

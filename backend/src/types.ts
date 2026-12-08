@@ -194,22 +194,19 @@ export interface Voter {
   phone: string;
   name: string;
   addedAt: string;
-  /** Set when a member verifies with this number. */
-  claimedBy?: string;
-  claimedName?: string;
-  claimedEmail?: string;
-  claimedAt?: string;
   /** Set when their votes are submitted. A number can only vote once. */
   votedAt?: string;
 }
 
+/**
+ * A cast ballot. It is deliberately anonymous: no phone number, no account and no time are stored with the choices,
+ * so the results can never show who chose whom. `voterKey` is a keyed hash of the phone number that only lets an
+ * administrator cancel a ballot by entering the number again.
+ */
 export interface Ballot {
-  userId: string;
-  phone: string;
+  voterKey: string;
   /** categoryId -> nomineeId. Categories left out were skipped. */
   choices: Record<string, string>;
-  submittedAt: string;
 }
 
-export type VoterClaim = 'ok' | 'unknown' | 'taken' | 'linked-elsewhere';
-export type BallotResult = 'ok' | 'not-verified' | 'already-voted';
+export type BallotResult = 'ok' | 'unknown' | 'already-voted';

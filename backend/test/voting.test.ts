@@ -64,13 +64,30 @@ const E = AWARDS[3]!; // entrepreneur
 
 describe('phone numbers', () => {
   it('reads every common way of writing the same Nigerian number', () => {
-    for (const s of ['0901 358 3779', '090-1358-3779', '+234 901 358 3779', '2349013583779', '9013583779', '(0901) 358.3779', '00234 901 358 3779']) {
+    for (const s of ['0901 358 3779', '090-1358-3779', '+234 901 358 3779', '2349013583779', '9013583779', '(0901) 358.3779', '00234 901 358 3779', '+234 0901 358 3779', '+234 (0) 901 358 3779', '2340901 358 3779', ' +234-901-358-3779 ']) {
       expect(normalizePhone(s), s).toBe('+2349013583779');
     }
   });
   it('rejects things that are not phone numbers, and keeps foreign numbers intact', () => {
     for (const s of ['', 'abc', '12345', '0901 358', '+12', '09013583779999']) expect(normalizePhone(s), s).toBeNull();
     expect(normalizePhone('+44 7700 900123')).toBe('+447700900123');
+  });
+});
+
+describe('one use per number, however it is written', () => {
+  it('refuses every spelling of a number that has voted, and also when the list was pasted in the other format', async () => {
+    await importList('+234 901 358 3779, Ada\n0805 555 0001, Tunde');
+    expect((await vote('0901 358 3779', { [A.id]: A.nominees[0]!.id })).status).toBe(201);
+    for (const s of ['+234 901 358 3779', '09013583779', '2349013583779', '9013583779', '+234 0901 358 3779', '00234 901 358 3779']) {
+      expect((await vote(s, { [A.id]: A.nominees[1]!.id })).status, s).toBe(409);
+      expect((await check(s)).status, s).toBe(409);
+    }
+    // a number pasted again in another format does not become a second voter
+    const again = await importList('09013583779, Ada again');
+    expect(again.json).toMatchObject({ added: 0, alreadyOnList: 1 });
+    expect((await vote('0805 555 0001', { [A.id]: A.nominees[2]!.id })).status).toBe(201);
+    const r = await admin('GET', '/admin/awards');
+    expect(r.json.results[0].totalVotes).toBe(2);
   });
 });
 

@@ -204,6 +204,11 @@ without names) under *Awards & voters*.
   marked "voted". To let an administrator cancel a ballot, it is filed under an HMAC of the number (using `VOTE_SECRET`, a
   random secret Terraform generates and keeps in state), so the number can find its ballot but nobody can read a ballot back
   to a person. Administrators can see *who has voted*, never *what they chose*;
+- numbers are compared after normalising, so `0901 358 3779`, `+234 901 358 3779`, `2349013583779` and `+234 (0) 901 358 3779`
+  are all the same person: the list cannot hold one person twice, and a number that has voted is refused in every spelling;
+- when the votes are in, anyone who is not signed in is invited to create a Vision Board account on the thank-you page (name,
+  email, password; no emailed code), which signs them in and opens their board; signed-in members are taken there
+  automatically. Voting itself never requires an account, so turnout is not held back by sign-up;
 - repeated wrong guesses from one address are throttled (30 per 15 minutes, 429), so the list cannot be enumerated.
 
 **Trade-off to know about:** with a phone number as the only check, anyone who knows another member's number (they are

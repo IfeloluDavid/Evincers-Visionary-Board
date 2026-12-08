@@ -105,6 +105,13 @@ export interface GrantReference {
 export const GRANT_TIERS = [100_000, 70_000, 50_000] as const;
 export type GrantTier = (typeof GRANT_TIERS)[number];
 
+export const RECORD_KEEPING = ['none', 'paper', 'spreadsheet', 'software'] as const;
+export type RecordKeeping = (typeof RECORD_KEEPING)[number];
+export const REGISTRATION = ['registered', 'in-progress', 'not-registered'] as const;
+export type Registration = (typeof REGISTRATION)[number];
+export const YES_NO = ['yes', 'no'] as const;
+export type YesNo = (typeof YES_NO)[number];
+
 export interface GrantVideo {
   url: string;
   /** e.g. "Our products", "The workshop". Optional. */
@@ -132,7 +139,22 @@ export interface GrantApplication {
   customerCount: number | null;
   customerNotes: string;
   teamSize: number | null;
-  monthlyRevenue: string;
+  // ---- measurable answers: these feed the "quick score" reviewers see (see quickscore.ts)
+  /** Average sales per month, in naira. */
+  monthlySales: number | null;
+  /** Change in monthly sales over the last 12 months, in percent (may be negative). */
+  salesGrowthPct: number | null;
+  /** Share of customers who come back, 0-100. */
+  repeatCustomerPct: number | null;
+  /** How much of what the business could deliver today is already being used, 0-100. */
+  capacityUsedPct: number | null;
+  recordKeeping: RecordKeeping | null;
+  registration: Registration | null;
+  bankAccount: YesNo | null;
+  /** New jobs the business expects to create within a year of being funded. */
+  newJobs: number | null;
+  /** Naira the owner would put in alongside the grant. */
+  ownContribution: number | null;
   /** "Display your capacity". */
   capacity: string;
   /** Progress in the current business. */

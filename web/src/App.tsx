@@ -1,4 +1,4 @@
-import { CalendarHeart, Flame, Heart, LayoutGrid, Mail, Route as RouteIcon, Users } from 'lucide-react';
+import { CalendarHeart, Flame, HandCoins, Heart, LayoutGrid, Mail, Route as RouteIcon, Trophy, Users } from 'lucide-react';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
@@ -17,6 +17,7 @@ import Vote from './pages/Vote';
 import Postcard from './pages/Postcard';
 import Settings from './pages/Settings';
 import VisionPage from './pages/VisionPage';
+import { DINNER_PATHS, EVENT_AREA, rememberReturnTo } from './returnTo';
 import { ToastProvider } from './Toast';
 
 const NAV = [
@@ -31,8 +32,13 @@ const NAV = [
 /** Phone tab bar: five fits comfortably, so the printable postcard lives only in the top bar and Settings. */
 const TABS = NAV.filter((n) => n.to !== '/postcard');
 
-/** The dinner-night pages wear the flyer's black-and-gold look; everything else keeps the Vision Board look. */
-const DINNER_PATHS = /^\/(events|vote|grants)(\/|$)/;
+/** On the Dinner & Awards pages the menu is about the event, with a way back to the Vision Board. */
+const DINNER_NAV = [
+  { to: '/events', label: 'The Night', icon: CalendarHeart, end: true },
+  { to: '/vote', label: 'Vote', icon: Trophy },
+  { to: '/grants', label: 'Grant', icon: HandCoins },
+  { to: '/', label: 'My Vision Board', icon: LayoutGrid, end: true },
+] as const;
 
 function Frame() {
   const { pathname } = useLocation();
@@ -40,6 +46,9 @@ function Frame() {
     document.body.classList.toggle('theme-dinner', DINNER_PATHS.test(pathname));
     return () => document.body.classList.remove('theme-dinner');
   }, [pathname]);
+  const dinner = EVENT_AREA.test(pathname);
+  const nav = dinner ? DINNER_NAV : NAV;
+  const tabs = dinner ? DINNER_NAV : TABS;
   const { session, signOut } = useAuth();
   const { journey, me } = useJourney();
   const initial = (session?.name ?? '?').trim().charAt(0).toUpperCase();
@@ -47,11 +56,11 @@ function Frame() {
   return (
     <>
       <header className="topbar no-print">
-        <NavLink to="/" className="brand" aria-label="Evincers Vision Board home">
-          <Logo />
+        <NavLink to={dinner ? '/events' : '/'} className="brand" aria-label={dinner ? 'Evincers Dinner and Awards Night' : 'Evincers Vision Board home'}>
+          <Logo sub={dinner ? 'Dinner & Awards' : 'Vision Board'} />
         </NavLink>
         <nav className="main-nav" aria-label="Main">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <NavLink key={item.to} to={item.to} end={'end' in item}>
               {item.label}
             </NavLink>
@@ -76,12 +85,21 @@ function Frame() {
       </main>
 
       <footer className="foot no-print">
-        <span className="script">Dream it. Plan it. Live it.</span>
-        <span className="muted">“Write the vision and make it plain…” — Habakkuk 2:2</span>
+        {dinner ? (
+          <>
+            <span className="script">Glow Up</span>
+            <span className="muted">Evincers · RCCG Rhema Chapel · Dinner &amp; Awards Night · 20 December 2026</span>
+          </>
+        ) : (
+          <>
+            <span className="script">Dream it. Plan it. Live it.</span>
+            <span className="muted">“Write the vision and make it plain…” — Habakkuk 2:2</span>
+          </>
+        )}
       </footer>
 
-      <nav className="tabbar no-print" aria-label="Main">
-        {TABS.map((item) => (
+      <nav className="tabbar no-print" aria-label="Main" style={{ ['--tabs' as string]: tabs.length }}>
+        {tabs.map((item) => (
           <NavLink key={item.to} to={item.to} end={'end' in item}>
             <item.icon size={22} aria-hidden />
             <span>{item.label.replace('My ', '')}</span>
@@ -94,8 +112,13 @@ function Frame() {
 
 function Shell() {
   const { session, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="center muted">Loading…</div>;
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) {
+    // Keep the page they asked for (e.g. a shared /vote link) so they land there after signing in.
+    rememberReturnTo(location.pathname + location.search);
+    return <Navigate to="/login" replace />;
+  }
   return (
     <JourneyProvider>
       <Frame />

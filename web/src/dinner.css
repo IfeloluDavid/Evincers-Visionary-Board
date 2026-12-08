@@ -212,3 +212,16 @@ html:has(body.theme-dinner) { background: #0b0705; }
 
 .center-text { text-align: center; }
 .d-card .band-icon { width: 2.8rem; height: 2.8rem; }
+
+/* sign-in page reached from a voting or grant link */
+.theme-dinner .auth-hero { background: radial-gradient(80% 60% at 50% 0%, rgb(233 185 73 / 22%), transparent 70%), #0b0705; border-right: 1px solid rgb(233 185 73 / 25%); }
+.dinner-auth { justify-items: center; text-align: center; }
+.dinner-auth .dinner-hero { padding-top: 0; }
+.dinner-auth .dh-tagline { max-width: 24rem; margin-inline: auto; color: #d8c9a3; }
+
+@media (max-width: 48rem) {
+  /* keep the decorative stars clear of the lettering on phones */
+  .star.s1 { left: -0.3rem; top: 4.6rem; width: 1.9rem; height: 1.9rem; }
+  .star.s2 { right: -0.2rem; top: 7rem; width: 1.5rem; height: 1.5rem; }
+  .dinner-hero.compact .star.s1 { top: 0.6rem; left: -0.3rem; }
+}

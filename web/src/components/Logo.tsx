@@ -18,7 +18,7 @@ export function LogoMark({ size = 36 }: { size?: number }) {
   );
 }
 
-export function Logo({ onDark = false }: { onDark?: boolean }) {
+export function Logo({ onDark = false, sub = 'Vision Board' }: { onDark?: boolean; sub?: string }) {
   return (
     <span className={`logo ${onDark ? 'on-dark' : ''}`}>
       <LogoMark size={34} />
@@ -27,7 +27,7 @@ export function Logo({ onDark = false }: { onDark?: boolean }) {
         <svg viewBox="0 0 120 8" className="logo-swoosh" aria-hidden preserveAspectRatio="none">
           <path d="M1 6.5C30 2 80 1 119 2" stroke="var(--logo-gold)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
         </svg>
-        <span className="logo-sub">Vision Board</span>
+        <span className="logo-sub">{sub}</span>
       </span>
     </span>
   );

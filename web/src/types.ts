@@ -124,6 +124,10 @@ export interface GrantVideo {
   label: string;
 }
 
+export type RecordKeeping = 'none' | 'paper' | 'spreadsheet' | 'software';
+export type Registration = 'registered' | 'in-progress' | 'not-registered';
+export type YesNo = 'yes' | 'no';
+
 export interface GrantReference {
   name: string;
   contact: string;
@@ -150,7 +154,15 @@ export interface GrantApplication {
   customerCount: number | null;
   customerNotes: string;
   teamSize: number | null;
-  monthlyRevenue: string;
+  monthlySales: number | null;
+  salesGrowthPct: number | null;
+  repeatCustomerPct: number | null;
+  capacityUsedPct: number | null;
+  recordKeeping: RecordKeeping | null;
+  registration: Registration | null;
+  bankAccount: YesNo | null;
+  newJobs: number | null;
+  ownContribution: number | null;
   capacity: string;
   progress: string;
   expansion: string;
@@ -193,6 +205,7 @@ export interface AdminGrantRow {
   customerCount: number | null;
   status: GrantStatus;
   tier: GrantTier | null;
+  quickScore: number;
   submittedAt: string | null;
   reviewCount: number;
   averageScore: number | null;
@@ -209,7 +222,16 @@ export interface GrantReview {
   total: number;
 }
 
+export interface QuickScorePart {
+  key: string;
+  label: string;
+  points: number;
+  max: number;
+  detail: string;
+}
+
 export interface AdminGrantDetail {
+  quick: { total: number; max: number; parts: QuickScorePart[] };
   application: GrantApplication;
   files: (GrantFile & { url: string })[];
   reviews: GrantReview[];

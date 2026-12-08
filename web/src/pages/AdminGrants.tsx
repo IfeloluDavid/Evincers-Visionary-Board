@@ -49,8 +49,8 @@ function Denied() {
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 function exportCsv(rows: AdminGrantRow[]) {
-  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Reviews', 'Average score', 'Status', 'Tier (naira)'];
-  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.reviewCount, r.averageScore, STATUS_LABEL[r.status], r.tier ?? ''].map(csvCell).join(','));
+  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Quick score (of 100)', 'Reviews', 'Average review score', 'Status', 'Tier (naira)'];
+  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.quickScore, r.reviewCount, r.averageScore, STATUS_LABEL[r.status], r.tier ?? ''].map(csvCell).join(','));
   const blob = new Blob(['﻿' + [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -67,7 +67,7 @@ export default function AdminGrants() {
   const [max, setMax] = useState(50);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<GrantStatus | 'all'>('all');
-  const [sort, setSort] = useState<'score' | 'recent'>('score');
+  const [sort, setSort] = useState<'score' | 'quick' | 'combined' | 'recent'>('combined');
 
   useEffect(() => {
     if (gate !== 'ok') return;
@@ -76,12 +76,17 @@ export default function AdminGrants() {
 
   const shown = useMemo(() => {
     const list = (rows ?? []).filter((r) => filter === 'all' || r.status === filter);
-    return [...list].sort((a, b) =>
-      sort === 'score'
-        ? (b.averageScore ?? -1) - (a.averageScore ?? -1) || (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '')
-        : (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''),
-    );
-  }, [rows, filter, sort]);
+    // Combined = the reviewers' average (scaled to 100) and the quick score, weighted equally. Unreviewed applications
+    // fall back to their quick score alone so they are not buried.
+    const combined = (r: AdminGrantRow) => (r.averageScore == null ? r.quickScore : ((r.averageScore / max) * 100 + r.quickScore) / 2);
+    const by = {
+      score: (a: AdminGrantRow, b: AdminGrantRow) => (b.averageScore ?? -1) - (a.averageScore ?? -1),
+      quick: (a: AdminGrantRow, b: AdminGrantRow) => b.quickScore - a.quickScore,
+      combined: (a: AdminGrantRow, b: AdminGrantRow) => combined(b) - combined(a),
+      recent: (a: AdminGrantRow, b: AdminGrantRow) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''),
+    }[sort];
+    return [...list].sort((a, b) => by(a, b) || (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''));
+  }, [rows, filter, sort, max]);
 
   if (gate === 'loading') return <p className="muted">Loading…</p>;
   if (gate === 'denied') return <Denied />;
@@ -113,8 +118,10 @@ export default function AdminGrants() {
             </button>
           ))}
         </div>
-        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'score' | 'recent')}>
-          <option value="score">Highest score first</option>
+        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'score' | 'quick' | 'combined' | 'recent')}>
+          <option value="combined">Best overall (reviews + quick score)</option>
+          <option value="score">Highest review score</option>
+          <option value="quick">Highest quick score</option>
           <option value="recent">Newest first</option>
         </select>
         <button className="btn" disabled={!rows?.length} onClick={() => exportCsv(shown)}><Download size={16} aria-hidden /> Export CSV</button>
@@ -129,7 +136,7 @@ export default function AdminGrants() {
           <table className="table">
             <thead>
               <tr>
-                <th>Business</th><th>Years</th><th>Customers</th><th>Tier</th><th>Avg score</th><th>Mine</th><th>Status</th>
+                <th>Business</th><th>Years</th><th>Customers</th><th>Tier</th><th title="Worked out from the numbers on the form. A guide only.">Quick score</th><th>Review avg</th><th>Mine</th><th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -142,6 +149,7 @@ export default function AdminGrants() {
                   <td>{r.yearsInBusiness ?? ''}{isNew(r.yearsInBusiness) && <span className="flag" title="Less than a year trading">New</span>}</td>
                   <td>{money(r.customerCount)}</td>
                   <td>{r.tier ? tierLabel(r.tier) : <span className="muted">–</span>}</td>
+                  <td><b>{r.quickScore}</b><small className="muted"> / 100</small></td>
                   <td>{r.averageScore == null ? <span className="muted">unscored</span> : <><b>{r.averageScore}</b><small className="muted"> / {max} ({r.reviewCount})</small></>}</td>
                   <td>{r.myScore ?? <span className="muted">–</span>}</td>
                   <td><span className={`badge st-${r.status}`}>{STATUS_LABEL[r.status]}</span></td>
@@ -249,8 +257,23 @@ export function AdminGrantDetailPage() {
             <div><span>Years in business</span><strong>{a.yearsInBusiness}{isNew(a.yearsInBusiness) && <span className="flag" title="Less than a year trading">New</span>}</strong></div>
             <div><span>Customers</span><strong>{money(a.customerCount)}</strong></div>
             <div><span>Team</span><strong>{a.teamSize ?? '–'}</strong></div>
-            <div><span>Monthly sales</span><strong>{a.monthlyRevenue || '–'}</strong></div>
+            <div><span>Avg monthly sales</span><strong>{a.monthlySales == null ? '–' : `₦${money(a.monthlySales)}`}</strong></div>
             <div><span>Tier</span><strong>{a.tier ? tierLabel(a.tier) : '–'}</strong></div>
+          </section>
+
+          <section className="block quick" aria-label="Quick score">
+            <h3>Quick score <span className="muted small">worked out from the numbers on the form, a guide only</span></h3>
+            <div className="quick-total"><b>{d.quick.total}</b><span> / {d.quick.max}</span></div>
+            <ul className="quick-parts">
+              {d.quick.parts.map((p) => (
+                <li key={p.key}>
+                  <span className="q-label">{p.label}</span>
+                  <span className="q-detail muted">{p.detail}</span>
+                  <span className="q-bar" aria-hidden><i style={{ width: `${(p.points / p.max) * 100}%` }} /></span>
+                  <b className="q-pts">{p.points}<small className="muted">/{p.max}</small></b>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <Block title={`About the business${a.sector ? ` · ${a.sector}` : ''}${a.location ? ` · ${a.location}` : ''}`}>{a.description}</Block>

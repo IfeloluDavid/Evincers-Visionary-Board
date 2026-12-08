@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Heart, Route as RouteIcon, Users } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import * as auth from '../auth';
@@ -6,6 +6,8 @@ import { useAuth } from '../AuthContext';
 import { Logo } from '../components/Logo';
 import { Sprig, Swoosh } from '../components/Ornaments';
 import { config } from '../config';
+import { DinnerHero } from '../components/Dinner';
+import { DINNER_PATHS, clearReturnTo, readReturnTo } from '../returnTo';
 
 type Mode = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset';
 
@@ -19,6 +21,14 @@ const TITLES: Record<Mode, string> = {
 
 export default function AuthPage() {
   const { session, setSession } = useAuth();
+  // Where they were headed before being asked to sign in (e.g. a shared voting or grant link).
+  const [returnTo] = useState(readReturnTo);
+  const dinner = DINNER_PATHS.test(returnTo);
+  const purpose = returnTo.startsWith('/vote') ? 'to vote for your Evincer' : returnTo.startsWith('/grants') ? 'to apply for the business grant' : 'to continue';
+  useEffect(() => {
+    document.body.classList.toggle('theme-dinner', dinner);
+    return () => document.body.classList.remove('theme-dinner');
+  }, [dinner]);
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,7 +38,10 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
-  if (session) return <Navigate to="/" replace />;
+  if (session) {
+    clearReturnTo();
+    return <Navigate to={returnTo} replace />;
+  }
 
   const go = (m: Mode) => {
     setMode(m);
@@ -91,6 +104,10 @@ export default function AuthPage() {
   return (
     <div className="auth-wrap">
       <section className="auth-hero">
+        {dinner ? (
+          <div className="hero-inner dinner-auth"><DinnerHero compact tagline="Vote for your Evincer and apply for the business grant." /></div>
+        ) : (
+          <>
         <Swoosh className="hero-swoosh" />
         <Sprig className="hero-sprig" />
         <div className="hero-inner">
@@ -104,10 +121,13 @@ export default function AuthPage() {
             <li><span><Users size={18} aria-hidden /></span> Be encouraged by the church community</li>
           </ul>
         </div>
+          </>
+        )}
       </section>
 
       <form className="auth-card stack" onSubmit={submit}>
-        <h1 className="script-h">{TITLES[mode]}</h1>
+        <h1 className="script-h">{dinner && mode === 'signin' ? 'Sign in' : TITLES[mode]}</h1>
+        {dinner && (mode === 'signin' || mode === 'signup') && <p className="notice">{mode === 'signin' ? `Sign in ${purpose}. New here? Create an account first.` : `Create an account ${purpose}.`}</p>}
         {config().devMode && <p className="notice">Local dev mode — any email and password will work.</p>}
         {info && <p className="notice" role="status">{info}</p>}
 

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api, uploadToStorage } from '../api';
 import Band from '../components/Band';
 import { DinnerHero, ThankYou } from '../components/Dinner';
-import { formatDateTime } from '../lib';
+import { EVENT, formatDateTime } from '../lib';
 import { useToast } from '../Toast';
 import type { GrantApplication, GrantConfig, GrantFile, GrantReference, GrantVideo, MyGrant, RecordKeeping, Registration, YesNo } from '../types';
 
@@ -76,20 +76,35 @@ const toBody = (f: Form) => ({
   moreVideos: f.moreVideos.filter((v) => v.url.trim()),
 });
 
+/** The answers an application cannot be submitted without (mirrors the server's checks). */
+function requiredProgress(f: Form) {
+  const filled = (s: string) => s.trim() !== '';
+  const items = [
+    filled(f.businessName), filled(f.phone), f.description.trim().length >= 20,
+    filled(f.yearsInBusiness), filled(f.customerCount) && Number(f.customerCount) >= 1,
+    filled(f.monthlySales), filled(f.salesGrowthPct), f.recordKeeping !== '', f.registration !== '',
+    filled(f.capacity), filled(f.progress), filled(f.expansion), filled(f.fundUse),
+    f.references.filter((r) => r.name.trim() && r.contact.trim()).length >= 2,
+    filled(f.videoUrl), f.files.some((x) => x.kind === 'proposal'), f.confirmed,
+  ];
+  return { done: items.filter(Boolean).length, total: items.length };
+}
+
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg';
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
   return (
     <label>
-      <span>{label} {hint && <span className="muted">{hint}</span>}</span>
+      <span>{label}{required && <b className="req" aria-hidden="true"> *</b>} {hint && <span className="muted">{hint}</span>}</span>
       {children}
     </label>
   );
 }
 
-function Choice<T extends string>({ legend, hint, value, onChange, options }: {
+function Choice<T extends string>({ legend, hint, required, value, onChange, options }: {
   legend: string;
   hint?: string;
+  required?: boolean;
   value: T | '';
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
@@ -97,7 +112,7 @@ function Choice<T extends string>({ legend, hint, value, onChange, options }: {
   const name = legend.replace(/\W+/g, '-');
   return (
     <fieldset className="field">
-      <legend>{legend} {hint && <span className="muted">{hint}</span>}</legend>
+      <legend>{legend}{required && <b className="req" aria-hidden="true"> *</b>} {hint && <span className="muted">{hint}</span>}</legend>
       <div className="seg wide">
         {options.map((o) => (
           <label key={o.value} className={value === o.value ? 'on' : ''}>
@@ -153,8 +168,13 @@ export default function Grant() {
       <>
         <DinnerHero compact />
         <ThankYou title="Application received">
-          <p>Thank you for applying. Our panel will review every application, and the selected businesses will be announced at the Dinner &amp; Awards Night.</p>
-          <p>You can still edit your application until applications close.</p>
+          <p>Thank you for applying. We have received your application.</p>
+          {app?.reference && <p className="ref-code">Your reference: <strong>{app.reference}</strong><small>Keep this to quote in any enquiry.</small></p>}
+          <ol className="how">
+            <li>Our panel reviews every application and may contact the customers you named.</li>
+            <li>The selected businesses are announced at the Dinner &amp; Awards Night on 20 December.</li>
+            <li>You can still edit your application until applications close.</li>
+          </ol>
           <p className="muted small">Meanwhile, your Vision Board is ready for your own goals for the season ahead.</p>
         </ThankYou>
       </>
@@ -234,6 +254,8 @@ export default function Grant() {
     }
   }
 
+  const dinnerDate = new Date(EVENT.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const req = requiredProgress(form);
   const proposal = form.files.find((f) => f.kind === 'proposal');
   const records = form.files.filter((f) => f.kind === 'records');
 
@@ -247,8 +269,8 @@ export default function Grant() {
 
       {submitted && !locked && open && (
         <p className="notice" role="status">
-          <strong>Your application has been submitted.</strong> You can still make changes until applications close. We will
-          announce the selected businesses at the dinner.
+          <strong>Your application has been submitted{app?.reference ? <> (reference {app.reference})</> : ''}.</strong> You can still make
+          changes until applications close. We will announce the selected businesses at the dinner.
         </p>
       )}
       {(locked || (submitted && !open)) && (
@@ -270,6 +292,16 @@ export default function Grant() {
         <p>
           The grant comes in three tiers: <b>₦100,000</b>, <b>₦70,000</b> and <b>₦50,000</b>.
         </p>
+        <h3>How it works</h3>
+        <ol className="how">
+          <li><b>Apply</b> {open && config.closes ? <>by <b>{formatDateTime(config.closes)}</b></> : 'before applications close'}. You can save a draft and come back to it.</li>
+          <li><b>We review.</b> Our panel reads every application and may contact the customers you name.</li>
+          <li><b>Selected businesses are announced</b> at the Dinner &amp; Awards Night on {dinnerDate}.</li>
+        </ol>
+        <p className="muted small">Fields marked <b className="req">*</b> are required. The rest are optional, but the more you tell us, the better we can judge your application.</p>
+        <p className="muted small">
+          Questions about the grant? Call {EVENT.enquiries.map((n, i) => <span key={n}>{i > 0 && ' or '}<a href={`tel:${n.replace(/\s/g, '')}`}>{n}</a></span>)}.
+        </p>
         <p className="muted small">
           You will need a short video of you telling your business story, a proposal document, and (if you can) your
           bookkeeping records. We may contact customers you name to ask about your progress and delivery.
@@ -281,23 +313,23 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={Building2} title="About your business" hint="The basics" />
             <div className="row">
-              <Field label="Business name"><input value={form.businessName} maxLength={120} onChange={(e) => set('businessName', e.target.value)} /></Field>
+              <Field required label="Business name"><input value={form.businessName} maxLength={120} onChange={(e) => set('businessName', e.target.value)} /></Field>
               <Field label="Sector" hint="(e.g. catering, fashion, farming)"><input value={form.sector} maxLength={80} onChange={(e) => set('sector', e.target.value)} /></Field>
             </div>
             <div className="row">
               <Field label="Where are you based?"><input value={form.location} maxLength={120} onChange={(e) => set('location', e.target.value)} /></Field>
-              <Field label="Phone number"><input type="tel" value={form.phone} maxLength={30} onChange={(e) => set('phone', e.target.value)} /></Field>
+              <Field required label="Phone number"><input type="tel" value={form.phone} maxLength={30} onChange={(e) => set('phone', e.target.value)} /></Field>
             </div>
-            <Field label="What does your business do?"><textarea rows={4} maxLength={2000} placeholder="e.g. We bake and deliver cakes, small chops and pastries for birthdays, weddings and office events." value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
+            <Field required label="What does your business do?"><textarea rows={4} maxLength={2000} placeholder="e.g. We bake and deliver cakes, small chops and pastries for birthdays, weddings and office events." value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
             <Band icon={BarChart3} title="Your track record" hint="How long, and how many customers?" />
             <div className="row">
-              <Field label="Years in this business">
+              <Field required label="Years in this business">
                 <input type="number" min={0} step="any" inputMode="decimal" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
               </Field>
-              <Field label="Current number of customers">
+              <Field required label="Current number of customers">
                 <input type="number" min={0} step={1} inputMode="numeric" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
               </Field>
             </div>
@@ -317,10 +349,10 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={Calculator} title="Your numbers" hint="Estimates are fine. Be as honest as you can" />
             <div className="row">
-              <Field label="Average sales per month" hint="(₦)">
+              <Field required label="Average sales per month" hint="(₦)">
                 <input type="number" min={0} step="any" inputMode="decimal" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
               </Field>
-              <Field label="Change in monthly sales over the last 12 months" hint="(%, e.g. 25 if they grew by a quarter; use a minus if they fell)">
+              <Field required label="Change in monthly sales over the last 12 months" hint="(%, e.g. 25 if they grew by a quarter; use a minus if they fell)">
                 <input type="number" min={-100} step="any" inputMode="decimal" placeholder="%" value={form.salesGrowthPct} onChange={(e) => set('salesGrowthPct', e.target.value)} />
               </Field>
             </div>
@@ -333,7 +365,7 @@ export default function Grant() {
               </Field>
             </div>
             <Choice<RecordKeeping>
-              legend="How do you keep your business records?"
+              required legend="How do you keep your business records?"
               value={form.recordKeeping}
               onChange={(v) => set('recordKeeping', v)}
               options={[
@@ -344,7 +376,7 @@ export default function Grant() {
               ]}
             />
             <Choice<Registration>
-              legend="Is your business registered?"
+              required legend="Is your business registered?"
               value={form.registration}
               onChange={(v) => set('registration', v)}
               options={[
@@ -368,16 +400,16 @@ export default function Grant() {
 
           <section className="card-plain">
             <Band icon={Rocket} title="Capacity, progress & expansion" hint="Show us what you can do" />
-            <Field label="Display your capacity" hint="(what can the business deliver today? equipment, team, output)">
+            <Field required label="Display your capacity" hint="(what can the business deliver today? equipment, team, output)">
               <textarea rows={4} maxLength={2000} placeholder="e.g. Two ovens, one mixer and a team of three. We can make about 40 cakes a week and deliver within Ibadan." value={form.capacity} onChange={(e) => set('capacity', e.target.value)} />
             </Field>
-            <Field label="Progress in the current business" hint="(what has changed in the last 12 months?)">
+            <Field required label="Progress in the current business" hint="(what has changed in the last 12 months?)">
               <textarea rows={4} maxLength={2000} placeholder="e.g. We moved from a home kitchen to a rented shop, doubled our orders and now take weekly corporate orders." value={form.progress} onChange={(e) => set('progress', e.target.value)} />
             </Field>
-            <Field label="Expansion plans" hint="(where will the business go next?)">
+            <Field required label="Expansion plans" hint="(where will the business go next?)">
               <textarea rows={4} maxLength={2000} placeholder="e.g. Open a second outlet, buy a delivery bike and start selling through Instagram and WhatsApp." value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
             </Field>
-            <Field label="What would the grant be used for?"><textarea rows={3} maxLength={1500} placeholder="e.g. A bigger oven (₦X), packaging (₦Y) and ingredients for the first three months (₦Z)." value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
+            <Field required label="What would the grant be used for?"><textarea rows={3} maxLength={1500} placeholder="e.g. A bigger oven (₦X), packaging (₦Y) and ingredients for the first three months (₦Z)." value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
@@ -394,7 +426,7 @@ export default function Grant() {
 
           <section className="card-plain">
             <Band icon={Video} title="Your story in video" hint="Let us meet you and your business" />
-            <Field label="Your main video" hint="(record yourself speaking to the camera and tell us your business story)">
+            <Field required label="Your main video" hint="(record yourself speaking to the camera and tell us your business story)">
               <input type="url" placeholder="https://…" value={form.videoUrl} maxLength={500} onChange={(e) => set('videoUrl', e.target.value)} />
             </Field>
             <p className="muted small">
@@ -460,15 +492,22 @@ export default function Grant() {
 
           <section className="card-plain">
             <Band icon={Banknote} title="Confirm and submit" />
+            <p className="muted small">Your answers and documents are seen only by you and the church administrators reviewing the grant, and are used only for this grant.</p>
             <label className="check">
               <input type="checkbox" checked={form.confirmed} onChange={(e) => set('confirmed', e.target.checked)} />
-              <span>I confirm that the information I have given is true, and I agree that the church may contact my customers and references.</span>
+              <span>I confirm that the information I have given is true, and I agree that the church may contact my customers and references.<b className="req" aria-hidden="true"> *</b></span>
             </label>
           </section>
         </fieldset>
 
         {!readOnly && (
           <div className="actions sticky-actions">
+            {!submitted && (
+              <div className="req-progress" role="status">
+                <span>{req.done} of {req.total} required answers</span>
+                <div className="rp-bar" aria-hidden><span style={{ width: `${(req.done / req.total) * 100}%` }} /></div>
+              </div>
+            )}
             <button type="button" className="btn" disabled={busy !== null || uploading !== null} onClick={() => void save(false)}>
               {busy === 'draft' ? 'Saving…' : 'Save draft'}
             </button>

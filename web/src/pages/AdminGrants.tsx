@@ -49,8 +49,8 @@ function Denied() {
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 function exportCsv(rows: AdminGrantRow[]) {
-  const head = ['Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Quick score (of 100)', 'Reviews', 'Average review score', 'Status', 'Tier (naira)'];
-  const lines = rows.map((r) => [r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.quickScore, r.reviewCount, r.averageScore, STATUS_LABEL[r.status], r.tier ?? ''].map(csvCell).join(','));
+  const head = ['Reference', 'Business', 'Applicant', 'Email', 'Phone', 'Sector', 'Location', 'Years in business', 'Customers', 'Quick score (of 100)', 'Reviews', 'Average review score', 'Status', 'Tier (naira)'];
+  const lines = rows.map((r) => [r.reference, r.businessName, r.applicantName, r.email, r.phone, r.sector, r.location, r.yearsInBusiness, r.customerCount, r.quickScore, r.reviewCount, r.averageScore, STATUS_LABEL[r.status], r.tier ?? ''].map(csvCell).join(','));
   const blob = new Blob(['﻿' + [head.map(csvCell).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -144,7 +144,7 @@ export default function AdminGrants() {
                 <tr key={r.userId}>
                   <td>
                     <Link to={`/admin/grants/${encodeURIComponent(r.userId)}`}><strong>{r.businessName || '(unnamed)'}</strong></Link>
-                    <small className="muted">{r.applicantName} · {r.sector || 'no sector'}</small>
+                    <small className="muted">{r.applicantName} · {r.sector || 'no sector'} · {r.reference}</small>
                   </td>
                   <td>{r.yearsInBusiness ?? ''}{isNew(r.yearsInBusiness) && <span className="flag" title="Less than a year trading">New</span>}</td>
                   <td>{money(r.customerCount)}</td>
@@ -247,7 +247,7 @@ export function AdminGrantDetailPage() {
       <header className="page-head">
         <h1 className="vision-title">{a.businessName || '(unnamed business)'}</h1>
         <p className="muted">
-          {a.applicantName} · {a.email} · {a.phone} · submitted {a.submittedAt ? formatDateTime(a.submittedAt) : ''}
+          {a.applicantName} · {a.email} · {a.phone} · ref {a.reference} · submitted {a.submittedAt ? formatDateTime(a.submittedAt) : ''}
         </p>
       </header>
 

@@ -255,6 +255,12 @@ and the list can be sorted by reviews, by quick score, or by both combined. Whet
 judgement: applicants are never shown a rule, and reviewers just see a quiet "New" flag on anything under a year.
 **Applicants never see decisions or tiers**: their view always says "submitted".
 
+### Dates and times
+Every date in the app is shown in West Africa Time (Nigeria, UTC+1) on the 24-hour clock, whatever time zone the viewer's phone
+is in, in full form (e.g. *Saturday 12th December 2026, 08:00 WAT*). The voting page has a live countdown and a three-step
+timeline (opens, closes, winners announced) that move on by themselves when each moment passes; the Events page shows a one-line
+countdown for voting and for the grant.
+
 ### Settings
 The schedule is built into the deploy workflow (West Africa Time): **grant applications close Monday 14 December 2026,
 23:59** (applicants who have already submitted can edit until Sunday 13 December, 23:59); **voting opens Saturday 12 December, 08:00 and closes Monday 14 December, 08:00** (48 hours). To change a date, set

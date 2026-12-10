@@ -51,7 +51,7 @@ jobs:
           TF_VAR_auto_confirm_signups: ${{ vars.AUTO_CONFIRM_SIGNUPS || 'true' }}
           # Dinner & Awards schedule (West Africa Time, UTC+1). Set the matching repository variable to override.
           TF_VAR_grant_opens: ${{ vars.GRANT_OPENS }}
-          TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES || '2026-12-16T23:59:00+01:00' }}
+          TF_VAR_grant_closes: ${{ vars.GRANT_CLOSES || '2026-12-14T23:59:00+01:00' }}
           TF_VAR_grant_edits_close: ${{ vars.GRANT_EDITS_CLOSE || '2026-12-13T23:59:00+01:00' }}
           TF_VAR_voting_opens: ${{ vars.VOTING_OPENS || '2026-12-12T08:00:00+01:00' }}
           TF_VAR_voting_closes: ${{ vars.VOTING_CLOSES || '2026-12-14T08:00:00+01:00' }}

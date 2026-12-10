@@ -17,6 +17,7 @@ interface Form {
   yearsInBusiness: string;
   customerCount: string;
   customerNotes: string;
+  numbersNotes: string;
   teamSize: string;
   monthlySales: string;
   salesGrowthPct: string;
@@ -42,7 +43,7 @@ const MAX_MORE_VIDEOS = 4;
 const emptyRef = (): GrantReference => ({ name: '', contact: '', relationship: '' });
 const EMPTY: Form = {
   phone: '', businessName: '', sector: '', location: '', description: '', yearsInBusiness: '', customerCount: '',
-  customerNotes: '', teamSize: '', monthlySales: '', salesGrowthPct: '', repeatCustomerPct: '', capacityUsedPct: '',
+  customerNotes: '', numbersNotes: '', teamSize: '', monthlySales: '', salesGrowthPct: '', repeatCustomerPct: '', capacityUsedPct: '',
   recordKeeping: '', registration: '', bankAccount: '', newJobs: '', ownContribution: '', capacity: '', progress: '', expansion: '', fundUse: '',
   references: [emptyRef(), emptyRef(), emptyRef()], videoUrl: '', moreVideos: [], files: [], confirmed: false,
 };
@@ -50,7 +51,7 @@ const EMPTY: Form = {
 const text = (n: number | null | undefined) => (n == null ? '' : String(n));
 const fromApp = (a: GrantApplication): Form => ({
   phone: a.phone, businessName: a.businessName, sector: a.sector, location: a.location, description: a.description,
-  yearsInBusiness: text(a.yearsInBusiness), customerCount: text(a.customerCount), customerNotes: a.customerNotes,
+  yearsInBusiness: text(a.yearsInBusiness), customerCount: text(a.customerCount), customerNotes: a.customerNotes, numbersNotes: a.numbersNotes ?? '',
   teamSize: text(a.teamSize), monthlySales: text(a.monthlySales), salesGrowthPct: text(a.salesGrowthPct),
   repeatCustomerPct: text(a.repeatCustomerPct), capacityUsedPct: text(a.capacityUsedPct),
   recordKeeping: a.recordKeeping ?? '', registration: a.registration ?? '', bankAccount: a.bankAccount ?? '',
@@ -269,8 +270,9 @@ export default function Grant() {
 
       {submitted && !locked && open && (
         <p className="notice" role="status">
-          <strong>Your application has been submitted{app?.reference ? <> (reference {app.reference})</> : ''}.</strong> You can still make
-          changes until applications close. We will announce the selected businesses at the dinner.
+          <strong>Your application has been submitted{app?.reference ? <> (reference {app.reference})</> : ''}.</strong> You can come back and
+          edit it until applications close: change any answer, add or remove references, videos and records, or replace your
+          proposal. We will announce the selected businesses at the dinner.
         </p>
       )}
       {(locked || (submitted && !open)) && (
@@ -327,10 +329,10 @@ export default function Grant() {
             <Band icon={BarChart3} title="Your track record" hint="How long, and how many customers?" />
             <div className="row">
               <Field required label="Years in this business">
-                <input type="number" min={0} step="any" inputMode="decimal" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
+                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 2 (or 0.5 for six months)" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
               </Field>
               <Field required label="Current number of customers">
-                <input type="number" min={0} step={1} inputMode="numeric" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
+                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 60" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
               </Field>
             </div>
             <Field label="Who are your customers?" hint="(optional, one or two sentences)">
@@ -338,7 +340,7 @@ export default function Grant() {
             </Field>
             <div className="row">
               <Field label="People working in the business" hint="(including you)">
-                <input type="number" min={0} step={1} inputMode="numeric" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
+                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 4" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
               </Field>
               <Field label="Customers who come back" hint="(out of every 100, about how many?)">
                 <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.repeatCustomerPct} onChange={(e) => set('repeatCustomerPct', e.target.value)} />
@@ -347,10 +349,10 @@ export default function Grant() {
           </section>
 
           <section className="card-plain">
-            <Band icon={Calculator} title="Your numbers" hint="Estimates are fine. Be as honest as you can" />
+            <Band icon={Calculator} title="Your numbers" hint="Numbers only here, estimates are fine. Use the note box to explain" />
             <div className="row">
               <Field required label="Average sales per month" hint="(₦)">
-                <input type="number" min={0} step="any" inputMode="decimal" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
+                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 250000" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
               </Field>
               <Field required label="Change in monthly sales over the last 12 months" hint="(%, e.g. 25 if they grew by a quarter; use a minus if they fell)">
                 <input type="number" min={-100} step="any" inputMode="decimal" placeholder="%" value={form.salesGrowthPct} onChange={(e) => set('salesGrowthPct', e.target.value)} />
@@ -361,9 +363,12 @@ export default function Grant() {
                 <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.capacityUsedPct} onChange={(e) => set('capacityUsedPct', e.target.value)} />
               </Field>
               <Field label="New jobs you could create within a year if funded">
-                <input type="number" min={0} step={1} inputMode="numeric" value={form.newJobs} onChange={(e) => set('newJobs', e.target.value)} />
+                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 3" value={form.newJobs} onChange={(e) => set('newJobs', e.target.value)} />
               </Field>
             </div>
+            <Field label="Want to explain any of your numbers?" hint="(optional: write in words here)">
+              <textarea rows={3} maxLength={1500} placeholder="e.g. The 3 new jobs would be a second tailor, a sales assistant and a delivery rider. Sales dipped last year because fabric prices went up." value={form.numbersNotes} onChange={(e) => set('numbersNotes', e.target.value)} />
+            </Field>
             <Choice<RecordKeeping>
               required legend="How do you keep your business records?"
               value={form.recordKeeping}
@@ -393,7 +398,7 @@ export default function Grant() {
                 options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
               />
               <Field label="Could you put some of your own money in alongside the grant?" hint="(₦, optional; 0 if not)">
-                <input type="number" min={0} step="any" inputMode="decimal" value={form.ownContribution} onChange={(e) => set('ownContribution', e.target.value)} />
+                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 50000" value={form.ownContribution} onChange={(e) => set('ownContribution', e.target.value)} />
               </Field>
             </div>
           </section>
@@ -461,7 +466,7 @@ export default function Grant() {
               <div>
                 <strong>Business proposal</strong> <span className="muted small">(required)</span>
                 {proposal ? (
-                  <p className="file"><span>{proposal.name}</span><button type="button" className="icon" aria-label="Remove proposal" disabled={readOnly} onClick={() => void persistFiles(form.files.filter((f) => f !== proposal)).catch((e: Error) => setError(e.message))}><X size={16} aria-hidden /></button></p>
+                  <p className="file"><span>{proposal.name}</span>{!submitted && <button type="button" className="icon" aria-label="Remove proposal" disabled={readOnly} onClick={() => void persistFiles(form.files.filter((f) => f !== proposal)).catch((e: Error) => setError(e.message))}><X size={16} aria-hidden /></button>}</p>
                 ) : (
                   <p className="muted small">No file chosen yet.</p>
                 )}
@@ -502,16 +507,18 @@ export default function Grant() {
 
         {!readOnly && (
           <div className="actions sticky-actions">
-            {!submitted && (
+            {(
               <div className="req-progress" role="status">
-                <span>{req.done} of {req.total} required answers</span>
+                <span>{req.done} of {req.total} required answers{submitted && req.done < req.total ? ' (a submitted application must stay complete)' : ''}</span>
                 <div className="rp-bar" aria-hidden><span style={{ width: `${(req.done / req.total) * 100}%` }} /></div>
               </div>
             )}
-            <button type="button" className="btn" disabled={busy !== null || uploading !== null} onClick={() => void save(false)}>
-              {busy === 'draft' ? 'Saving…' : 'Save draft'}
-            </button>
-            <button className="btn primary" disabled={busy !== null || uploading !== null}>
+            {!submitted && (
+              <button type="button" className="btn" disabled={busy !== null || uploading !== null} onClick={() => void save(false)}>
+                {busy === 'draft' ? 'Saving…' : 'Save draft'}
+              </button>
+            )}
+            <button className="btn primary" disabled={busy !== null || uploading !== null || (submitted && req.done < req.total)}>
               {busy === 'submit' ? 'Submitting…' : submitted ? 'Save changes' : 'Submit application'}
             </button>
           </div>

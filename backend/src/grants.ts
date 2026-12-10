@@ -136,6 +136,7 @@ export function parseGrantPatch(b: Body, userId: string): Partial<GrantApplicati
   set('yearsInBusiness', num(b, 'yearsInBusiness', 0, 100));
   set('customerCount', num(b, 'customerCount', 0, 100_000_000, true));
   set('customerNotes', str(b, 'customerNotes', 1000));
+  set('numbersNotes', str(b, 'numbersNotes', 1500));
   set('teamSize', num(b, 'teamSize', 0, 100_000, true));
   set('monthlySales', num(b, 'monthlySales', 0, 1e12));
   set('salesGrowthPct', num(b, 'salesGrowthPct', -100, 10_000));
@@ -205,6 +206,7 @@ const blank = (ctx: Ctx): GrantApplication => {
     yearsInBusiness: null,
     customerCount: null,
     customerNotes: '',
+    numbersNotes: '',
     teamSize: null,
     monthlySales: null,
     salesGrowthPct: null,

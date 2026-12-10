@@ -155,6 +155,7 @@ export interface GrantApplication {
   yearsInBusiness: number | null;
   customerCount: number | null;
   customerNotes: string;
+  numbersNotes?: string;
   teamSize: number | null;
   monthlySales: number | null;
   salesGrowthPct: number | null;

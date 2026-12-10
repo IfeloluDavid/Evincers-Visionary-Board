@@ -278,6 +278,7 @@ export function AdminGrantDetailPage() {
 
           <Block title={`About the business${a.sector ? ` · ${a.sector}` : ''}${a.location ? ` · ${a.location}` : ''}`}>{a.description}</Block>
           <Block title="Customers">{a.customerNotes}</Block>
+          <Block title="Their notes on the numbers">{a.numbersNotes}</Block>
           <Block title="Capacity">{a.capacity}</Block>
           <Block title="Progress in the current business">{a.progress}</Block>
           <Block title="Expansion plans">{a.expansion}</Block>

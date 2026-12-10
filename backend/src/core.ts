@@ -10,6 +10,8 @@ export interface Settings {
   /** ISO timestamps bounding the grant application window (null = unbounded). */
   grantOpens: string | null;
   grantCloses: string | null;
+  /** After this, applications that were already submitted can no longer be edited (new ones can still be submitted until grantCloses). */
+  grantEditsClose?: string | null;
   /** ISO timestamps bounding awards voting (null = unbounded). */
   votingOpens: string | null;
   votingCloses: string | null;
@@ -32,6 +34,7 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): Settings 
     adminEmails: (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
     grantOpens: iso(env.GRANT_OPENS),
     grantCloses: iso(env.GRANT_CLOSES),
+    grantEditsClose: iso(env.GRANT_EDITS_CLOSE),
     votingOpens: iso(env.VOTING_OPENS),
     votingCloses: iso(env.VOTING_CLOSES),
     voteSecret: env.VOTE_SECRET ?? '',

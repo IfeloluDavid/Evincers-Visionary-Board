@@ -25,9 +25,9 @@ export default function Events() {
   const grantText = !grant
     ? ''
     : mine?.status === 'submitted'
-      ? mine.locked || grant.window !== 'open'
+      ? mine.locked || grant.window !== 'open' || !grant.editsOpen
         ? 'Your application has been received and is under review.'
-        : `Your application has been received. You can still edit it${grant.closes ? ` until ${formatDateTime(grant.closes)}` : ' until applications close'}.`
+        : `Your application has been received. You can still edit it${grant.editsCloses ?? grant.closes ? ` until ${formatDateTime((grant.editsCloses ?? grant.closes)!)}` : ' until applications close'}.`
       : grant.window === 'closed'
         ? 'Applications are now closed.'
         : grant.window === 'upcoming' && grant.opens
@@ -77,7 +77,7 @@ export default function Events() {
           <div className="actions-left">
             {canApply ? (
               <Link to="/grants" className="btn primary">
-                {mine ? (mine.status === 'draft' ? 'Continue my application' : mine.locked || grant?.window !== 'open' ? 'View my application' : 'View or edit my application') : 'Apply for the grant'}
+                {mine ? (mine.status === 'draft' ? 'Continue my application' : mine.locked || grant?.window !== 'open' || !grant.editsOpen ? 'View my application' : 'View or edit my application') : 'Apply for the grant'}
               </Link>
             ) : null}
           </div>

@@ -331,6 +331,28 @@ describe('review and scoring', () => {
   });
 });
 
+describe('edit deadline for submitted applications', () => {
+  const afterEdits = { grantEditsClose: '2020-01-01T00:00:00Z' }; // edits closed, applications still open
+  it('freezes a submitted application after the edit deadline, but still accepts first submissions', async () => {
+    const file = await upload();
+    await call('PUT', '/grants/mine', { body: complete(file) });
+    const edit = await call('PUT', '/grants/mine', { body: { description: 'A brand new description of the business.' }, settings: afterEdits });
+    expect(edit.status).toBe(409);
+    expect(edit.json.error).toMatch(/closed/i);
+    expect((await call('POST', '/grants/uploads', { body: { name: 'x.pdf', contentType: 'application/pdf', size: 10, kind: 'records' }, settings: afterEdits })).status).toBe(409);
+    // before the deadline it is editable; a different applicant (still a draft) can still submit after it
+    expect((await call('PUT', '/grants/mine', { body: { description: 'A brand new description of the business.' }, settings: { grantEditsClose: '2999-01-01T00:00:00Z' } })).status).toBe(200);
+    const late = await call('PUT', '/grants/mine', { user: 'applicant-2', email: 'two@example.org', body: { ...complete(await upload('applicant-2')), submit: true }, settings: afterEdits });
+    expect(late.status, JSON.stringify(late.json)).toBe(200);
+    expect(late.json.application.status).toBe('submitted');
+  });
+  it('reports the edit window in the config', async () => {
+    const open = await call('GET', '/grants/config', { settings: { grantEditsClose: '2999-01-01T00:00:00Z' } });
+    expect(open.json).toMatchObject({ editsOpen: true, editsCloses: '2999-01-01T00:00:00Z' });
+    expect((await call('GET', '/grants/config', { settings: afterEdits })).json.editsOpen).toBe(false);
+  });
+});
+
 describe('grant tiers (100k / 70k / 50k)', () => {
   async function submittedApp() {
     const file = await upload();

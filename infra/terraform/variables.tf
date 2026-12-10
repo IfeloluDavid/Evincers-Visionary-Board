@@ -106,6 +106,12 @@ variable "grant_closes" {
   default     = ""
 }
 
+variable "grant_edits_close" {
+  description = "Optional ISO timestamp after which applications that were already submitted can no longer be edited (new applications can still be submitted until grant_closes), e.g. 2026-12-13T23:59:00+01:00. Empty = editable until grant_closes."
+  type        = string
+  default     = ""
+}
+
 variable "voting_opens" {
   description = "Optional ISO timestamp when awards voting opens, e.g. 2026-12-11T08:00:00+01:00. Empty = already open."
   type        = string

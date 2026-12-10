@@ -162,7 +162,9 @@ export default function Grant() {
   const submitted = app?.status === 'submitted';
   const locked = !!app?.locked;
   const open = config.window === 'open';
-  const readOnly = locked || !open;
+  const editsFrozen = submitted && !config.editsOpen;
+  const readOnly = locked || !open || editsFrozen;
+  const editsDeadline = config.editsCloses ?? config.closes;
 
   if (justSubmitted) {
     return (
@@ -174,7 +176,7 @@ export default function Grant() {
           <ol className="how">
             <li>Our panel reviews every application and may contact the customers you named.</li>
             <li>The selected businesses are announced at the Dinner &amp; Awards Night on 20 December.</li>
-            <li>You can still edit your application until applications close.</li>
+            <li>{config.editsOpen ? `You can still edit your application until ${editsDeadline ? formatDateTime(editsDeadline) : 'applications close'}. After that it is frozen so the panel reviews one final version.` : 'Your application cannot be edited after submitting, so the panel reviews one final version.'}</li>
           </ol>
           <p className="muted small">Meanwhile, your Vision Board is ready for your own goals for the season ahead.</p>
         </ThankYou>
@@ -268,17 +270,24 @@ export default function Grant() {
         {open && config.closes ? `Applications close ${formatDateTime(config.closes)}.` : 'Apply to be considered for the church business grant.'}
       </p>
 
-      {submitted && !locked && open && (
+      {submitted && !locked && open && config.editsOpen && (
         <p className="notice" role="status">
           <strong>Your application has been submitted{app?.reference ? <> (reference {app.reference})</> : ''}.</strong> You can come back and
-          edit it until applications close: change any answer, add or remove references, videos and records, or replace your
-          proposal. We will announce the selected businesses at the dinner.
+          edit it until <strong>{editsDeadline ? formatDateTime(editsDeadline) : 'applications close'}</strong>: change any answer, add or remove
+          references, videos and records, or replace your proposal. After that it is frozen, so the panel reviews one final version. We will
+          announce the selected businesses at the dinner.
         </p>
       )}
-      {(locked || (submitted && !open)) && (
+      {(locked || (submitted && !open) || editsFrozen) && (
         <p className="notice" role="status">
-          <strong>Your application is under review</strong> and can no longer be edited. The selected businesses will be
-          announced at the dinner.
+          <strong>Your application{app?.reference ? <> (reference {app.reference})</> : ''} is under review</strong> and can no longer be edited. The
+          selected businesses will be announced at the dinner.
+        </p>
+      )}
+      {!submitted && open && !config.editsOpen && (
+        <p className="notice" role="status">
+          <strong>Please check everything carefully before you submit.</strong> Changes to submitted applications have closed, so you will not be
+          able to edit your application afterwards.
         </p>
       )}
       {error && <p className="error banner" role="alert">{error}</p>}
@@ -296,7 +305,7 @@ export default function Grant() {
         </p>
         <h3>How it works</h3>
         <ol className="how">
-          <li><b>Apply</b> {open && config.closes ? <>by <b>{formatDateTime(config.closes)}</b></> : 'before applications close'}. You can save a draft and come back to it.</li>
+          <li><b>Apply</b> {open && config.closes ? <>by <b>{formatDateTime(config.closes)}</b></> : 'before applications close'}. You can save a draft and come back to it.{config.editsOpen ? (editsDeadline ? <> After submitting you can still edit until <b>{formatDateTime(editsDeadline)}</b>.</> : null) : ' Edits to submitted applications have closed, so check everything before you submit.'}</li>
           <li><b>We review.</b> Our panel reads every application and may contact the customers you name.</li>
           <li><b>Selected businesses are announced</b> at the Dinner &amp; Awards Night on {dinnerDate}.</li>
         </ol>

@@ -87,6 +87,7 @@ resource "aws_lambda_function" "api" {
       ADMIN_EMAILS      = var.admin_emails
       GRANT_OPENS       = var.grant_opens
       GRANT_CLOSES      = var.grant_closes
+      GRANT_EDITS_CLOSE = var.grant_edits_close
       VOTING_OPENS      = var.voting_opens
       VOTING_CLOSES     = var.voting_closes
       VOTE_SECRET       = random_password.vote_secret.result

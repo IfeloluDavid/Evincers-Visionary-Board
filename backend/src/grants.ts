@@ -35,6 +35,13 @@ function requireOpen(ctx: Ctx): void {
   if (w === 'closed') throw new ApiError(409, 'Grant applications are now closed');
 }
 
+/** Whether applicants may still change an application they have already submitted. */
+export function submittedEditsOpen(settings: Settings, at: Date): boolean {
+  return !settings.grantEditsClose || at <= new Date(settings.grantEditsClose);
+}
+
+const EDITS_CLOSED = 'Changes to submitted applications have closed, so the panel can review one final version';
+
 // ------------------------------------------------------------------ parsing
 
 type Body = Record<string, unknown>;
@@ -240,6 +247,8 @@ export const grantConfig: Handler = async (ctx) => {
     window: grantWindow(ctx.settings, new Date()),
     opens: ctx.settings.grantOpens,
     closes: ctx.settings.grantCloses,
+    editsCloses: ctx.settings.grantEditsClose ?? null,
+    editsOpen: submittedEditsOpen(ctx.settings, new Date()),
     maxUploadMb: UPLOAD_RULES.maxBytes / 1024 / 1024,
     allowedTypes: labels,
     isAdmin: ctx.isAdmin,
@@ -284,6 +293,7 @@ export const saveMyGrant: Handler = async (ctx) => {
   if (existing && existing.status !== 'draft' && existing.status !== 'submitted') {
     throw new ApiError(409, 'Your application is already being reviewed and can no longer be edited');
   }
+  if (existing?.status === 'submitted' && !submittedEditsOpen(ctx.settings, new Date())) throw new ApiError(409, EDITS_CLOSED);
   const body = asBody(ctx.body());
   const submit = body.submit === true;
   const merged: GrantApplication = {
@@ -311,6 +321,8 @@ export const saveMyGrant: Handler = async (ctx) => {
 
 export const createGrantUpload: Handler = async (ctx) => {
   requireOpen(ctx);
+  const current = await ctx.store.getGrant(ctx.userId);
+  if (current?.status === 'submitted' && !submittedEditsOpen(ctx.settings, new Date())) throw new ApiError(409, EDITS_CLOSED);
   const b = asBody(ctx.body());
   const name = str(b, 'name', 200);
   if (!name) throw new ApiError(400, '"name" is required');

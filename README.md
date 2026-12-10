@@ -229,8 +229,9 @@ Members apply in the app; administrators review and score.
 `*`, a running count of required answers, and example text in the long answers. On submitting they get a **reference number**
 (e.g. `EVG-7K3QX`, derived from their account id, so nothing extra is stored; admins see it in the list, detail and CSV) and a
 list of what happens next. Number questions accept numbers only (the scoring needs them), so there is an optional note box for
-explaining them in words. **A submitted application stays editable until applications close** (or until an administrator moves
-it to shortlisted/selected/declined, which locks it): answers, references, videos and records can be changed, added or removed;
+explaining them in words. **A submitted application stays editable until the edit deadline** (`GRANT_EDITS_CLOSE`, earlier than the application close so
+reviewers are not scoring a moving target; or until an administrator moves it to shortlisted/selected/declined, which locks
+it): answers, references, videos and records can be changed, added or removed;
 the proposal can be replaced; and it must stay complete, so Save changes is disabled while a required answer is missing. They give their business details, years in business, customers, capacity, progress, expansion plans, what the
 grant would be used for, two or more customer references, **a main video** (the owner speaking to camera about the
 business) plus up to four optional extra videos (products, process, location...), a proposal and optional bookkeeping
@@ -263,6 +264,7 @@ the matching repository variable (Settings -> Secrets and variables -> Actions -
 | --- | --- | --- |
 | `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
 | `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-17T23:59:00+01:00` | Grant application window. Default: open now, closes 16 Dec 23:59. |
+| `GRANT_EDITS_CLOSE` | `2026-12-13T23:59:00+01:00` | Last moment applicants can edit an application they have already submitted, so the panel reviews a fixed version. Default: Sun 13 Dec 23:59. New applications can still be submitted until `GRANT_CLOSES`. Empty = editable until the close. |
 | `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-12T09:00:00+01:00` | Voting window. Default: 12 Dec 08:00 to 14 Dec 08:00. |
 | `AUTO_CONFIRM_SIGNUPS` | `false` | Default `true`: new accounts need no emailed code. Set `false` to require the code again. Administrator emails always need it. |
 

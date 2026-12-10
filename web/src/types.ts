@@ -111,6 +111,9 @@ export interface GrantConfig {
   window: GrantWindow;
   opens: string | null;
   closes: string | null;
+  /** When applicants who have already submitted can no longer edit (null = until `closes`). */
+  editsCloses: string | null;
+  editsOpen: boolean;
   maxUploadMb: number;
   allowedTypes: string[];
   isAdmin: boolean;

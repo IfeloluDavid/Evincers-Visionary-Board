@@ -22,6 +22,7 @@ const settings: Settings = {
   adminEmails: (process.env.DEV_ADMIN_EMAILS ?? 'admin@example.org').split(',').map((e) => e.trim().toLowerCase()),
   grantOpens: process.env.DEV_GRANT_OPENS ?? null,
   grantCloses: process.env.DEV_GRANT_CLOSES ?? null,
+  grantEditsClose: process.env.DEV_GRANT_EDITS_CLOSE ?? null,
   votingOpens: process.env.DEV_VOTING_OPENS ?? null,
   votingCloses: process.env.DEV_VOTING_CLOSES ?? null,
   voteSecret: process.env.DEV_VOTE_SECRET ?? 'dev-only-secret',

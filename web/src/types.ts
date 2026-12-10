@@ -143,6 +143,8 @@ export interface GrantFile {
 
 export interface GrantApplication {
   userId: string;
+  /** Quotable code such as EVG-7K3QX; null on a draft. */
+  reference?: string | null;
   applicantName: string;
   email: string;
   phone: string;
@@ -153,6 +155,7 @@ export interface GrantApplication {
   yearsInBusiness: number | null;
   customerCount: number | null;
   customerNotes: string;
+  numbersNotes?: string;
   teamSize: number | null;
   monthlySales: number | null;
   salesGrowthPct: number | null;
@@ -194,6 +197,7 @@ export interface UploadTicket {
 }
 
 export interface AdminGrantRow {
+  reference: string;
   userId: string;
   businessName: string;
   applicantName: string;

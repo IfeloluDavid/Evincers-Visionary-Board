@@ -138,6 +138,8 @@ export interface GrantApplication {
   yearsInBusiness: number | null;
   customerCount: number | null;
   customerNotes: string;
+  /** Optional free-text explanation of the numeric answers (they are number-only fields). */
+  numbersNotes?: string;
   teamSize: number | null;
   // ---- measurable answers: these feed the "quick score" reviewers see (see quickscore.ts)
   /** Average sales per month, in naira. */

@@ -198,8 +198,8 @@ church group chat's phone numbers; an administrator pastes them (any format: `09
 without names) under *Awards & voters*.
 - the number must be on the list, and once its votes are submitted it can never vote again (an all-or-nothing database
   transaction, so one number cannot vote twice even at the same instant);
-- the page tells voters, before they enter a number and again before they submit, that their votes are confidential and
-  will not be held against them;
+- the page tells voters, before they enter a number and again before they submit, that their votes are confidential, that only
+  the totals are counted, and that the number is used only to check the list and allow one vote each;
 - **ballots are anonymous.** A ballot stores only the choices, never the number, an account or a time. The number is only
   marked "voted". To let an administrator cancel a ballot, it is filed under an HMAC of the number (using `VOTE_SECRET`, a
   random secret Terraform generates and keeps in state), so the number can find its ballot but nobody can read a ballot back
@@ -225,7 +225,13 @@ numbers are used only to check voting eligibility, and delete them after the eve
 ### Business grant
 Members apply in the app; administrators review and score.
 
-**Applicants** give their business details, years in business, customers, capacity, progress, expansion plans, what the
+**Applicants** see a short "how it works" timeline with the closing date and a contact number, required fields marked with
+`*`, a running count of required answers, and example text in the long answers. On submitting they get a **reference number**
+(e.g. `EVG-7K3QX`, derived from their account id, so nothing extra is stored; admins see it in the list, detail and CSV) and a
+list of what happens next. Number questions accept numbers only (the scoring needs them), so there is an optional note box for
+explaining them in words. **A submitted application stays editable until applications close** (or until an administrator moves
+it to shortlisted/selected/declined, which locks it): answers, references, videos and records can be changed, added or removed;
+the proposal can be replaced; and it must stay complete, so Save changes is disabled while a required answer is missing. They give their business details, years in business, customers, capacity, progress, expansion plans, what the
 grant would be used for, two or more customer references, **a main video** (the owner speaking to camera about the
 business) plus up to four optional extra videos (products, process, location...), a proposal and optional bookkeeping
 records. There is no amount to request: the grant comes in three tiers (₦100,000, ₦70,000, ₦50,000) and the panel decides.

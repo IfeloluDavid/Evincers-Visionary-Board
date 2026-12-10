@@ -235,3 +235,14 @@ html:has(body.theme-dinner) { background: #0b0705; }
 }
 
 .invite form label { color: var(--text); }
+
+.req { color: var(--gold-title, #f1c968); font-weight: 700; }
+.how { margin: 0.4rem 0 0.8rem; padding-left: 1.3rem; display: grid; gap: 0.35rem; line-height: 1.5; }
+.look-for h3 { margin: 1rem 0 0.2rem; font-size: 1rem; }
+.look-for a { color: inherit; text-decoration: underline; }
+.ref-code { display: grid; gap: 0.15rem; justify-items: center; margin: 0.6rem 0; padding: 0.8rem 1rem; border: 1px dashed rgb(233 185 73 / 55%); border-radius: 14px; }
+.ref-code strong { font-family: 'Cinzel', serif; letter-spacing: 0.14em; font-size: 1.5rem; color: var(--gold-title, #f1c968); }
+.thanks .how { text-align: left; display: inline-grid; max-width: 34rem; }
+.req-progress { display: grid; gap: 0.3rem; flex: 1 1 9rem; min-width: 9rem; font-size: 0.82rem; color: var(--muted); }
+.rp-bar { height: 6px; border-radius: 99px; background: rgb(233 185 73 / 18%); overflow: hidden; }
+.rp-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f8dd85, #e9b949); transition: width 0.25s; }

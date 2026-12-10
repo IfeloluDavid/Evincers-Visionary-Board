@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { newId, now, ok, requireAdmin, windowState, type Ctx, type Handler, type Settings } from './core.js';
 import { UPLOAD_RULES } from './files.js';
 import { quickScore } from './quickscore.js';
@@ -135,6 +136,7 @@ export function parseGrantPatch(b: Body, userId: string): Partial<GrantApplicati
   set('yearsInBusiness', num(b, 'yearsInBusiness', 0, 100));
   set('customerCount', num(b, 'customerCount', 0, 100_000_000, true));
   set('customerNotes', str(b, 'customerNotes', 1000));
+  set('numbersNotes', str(b, 'numbersNotes', 1500));
   set('teamSize', num(b, 'teamSize', 0, 100_000, true));
   set('monthlySales', num(b, 'monthlySales', 0, 1e12));
   set('salesGrowthPct', num(b, 'salesGrowthPct', -100, 10_000));
@@ -204,6 +206,7 @@ const blank = (ctx: Ctx): GrantApplication => {
     yearsInBusiness: null,
     customerCount: null,
     customerNotes: '',
+    numbersNotes: '',
     teamSize: null,
     monthlySales: null,
     salesGrowthPct: null,
@@ -243,6 +246,15 @@ export const grantConfig: Handler = async (ctx) => {
   });
 };
 
+/** A short code the applicant can quote in any enquiry, e.g. EVG-7K3QX. Derived from their id, so nothing extra is stored. */
+export function grantReference(userId: string): string {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
+  const h = createHash('sha256').update('grant:' + userId).digest();
+  let out = '';
+  for (let i = 0; i < 5; i++) out += alphabet[h[i]! % alphabet.length];
+  return 'EVG-' + out;
+}
+
 /**
  * What the applicant is allowed to see. Reviewers' decisions (shortlisted / selected / declined) stay hidden until
  * the church announces them, so every submitted application simply reads "submitted"; `locked` tells the form
@@ -256,6 +268,7 @@ export function memberView(app: GrantApplication) {
     // applications saved before extra videos existed have no list
     moreVideos: app.moreVideos ?? [],
     status: app.status === 'draft' ? ('draft' as const) : ('submitted' as const),
+    reference: app.status === 'draft' ? null : grantReference(app.userId),
     locked,
   };
 }
@@ -331,6 +344,7 @@ export const adminListGrants: Handler = async (ctx) => {
       const reviews = await ctx.store.listGrantReviews(a.userId);
       return {
         userId: a.userId,
+        reference: grantReference(a.userId),
         businessName: a.businessName,
         applicantName: a.applicantName,
         email: a.email,
@@ -369,7 +383,7 @@ export const adminGetGrant: Handler = async (ctx) => {
     application.files.map(async (f) => ({ ...f, url: await ctx.files.createDownload(f.key, f.name) })),
   );
   return ok({
-    application: { ...application, moreVideos: application.moreVideos ?? [], tier: application.tier ?? null },
+    application: { ...application, reference: grantReference(application.userId), moreVideos: application.moreVideos ?? [], tier: application.tier ?? null },
     files,
     quick: quickScore(application),
     reviews: reviews.map((r) => ({ ...r, total: total(r.scores) })),

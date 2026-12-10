@@ -92,6 +92,7 @@ const complete = (file: unknown) => ({
   yearsInBusiness: 3,
   customerCount: 140,
   customerNotes: 'Mostly repeat office customers',
+  numbersNotes: 'The jobs would be a second tailor and a rider',
   teamSize: 5,
   monthlySales: 800_000,
   salesGrowthPct: 60,

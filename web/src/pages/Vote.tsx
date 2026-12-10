@@ -12,7 +12,7 @@ const photo = (n: Nominee) => `/nominees/${n.id}.jpg`;
 
 /** Said to every voter, before they enter their number and again before they submit. */
 const PRIVACY =
-  'Your votes are confidential. Nobody can see who you chose, only the overall totals are counted, and your choices will not be held against you. We use your phone number only to check that you are on the church group list and to make sure each person votes once.';
+  'Your votes are confidential. Nobody can see who you chose; only the totals are counted. Your number is used only to check you are on the list and to allow one vote each.';
 
 function Steps({ step }: { step: 1 | 2 | 3 }) {
   const items = ['Your number', 'Choose', 'Done'];

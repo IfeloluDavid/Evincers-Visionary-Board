@@ -5,7 +5,8 @@ import { api } from '../api';
 import * as auth from '../auth';
 import { useAuth } from '../AuthContext';
 import { DinnerHero, ThankYou } from '../components/Dinner';
-import { formatDateTime } from '../lib';
+import { VoteSchedule } from '../components/Schedule';
+import { formatFull } from '../lib';
 import type { AwardCategory, AwardsInfo, Nominee } from '../types';
 
 const photo = (n: Nominee) => `/nominees/${n.id}.jpg`;
@@ -189,6 +190,7 @@ export default function Vote() {
     <article className="stack-lg">
       <DinnerHero compact />
       <h2 className="dinner-h center-text">Vote for your Evincer</h2>
+      <VoteSchedule opens={info.opens} closes={info.closes} onPhaseChange={() => void api.publicAwards().then(setInfo).catch(() => {})} />
       {!closed && <Steps step={step} />}
 
       {error && <p className="error banner" role="alert">{error}</p>}
@@ -214,7 +216,7 @@ export default function Vote() {
           <div className="band-icon"><ShieldCheck size={22} aria-hidden /></div>
           <h2 className="dinner-h">Enter your phone number</h2>
           <p>No account needed. Enter the phone number you use in the church group chat, and we will check it against our list. Each number can vote once.</p>
-          {info.window === 'upcoming' && info.opens && <p className="notice">Voting opens {formatDateTime(info.opens)}. You can check your number now.</p>}
+          {info.window === 'upcoming' && info.opens && <p className="notice">Voting has not opened yet, but you can check your number now.</p>}
           <form onSubmit={(e) => void enter(e)}>
             <input
               required
@@ -236,7 +238,7 @@ export default function Vote() {
       {!closed && !done && phone && (
         <>
           <p className="center-text muted">
-            Your number is on the list. {info.window === 'upcoming' && info.opens ? <>Voting opens {formatDateTime(info.opens)}.</> : 'Tap a nominee to choose, then review and submit. You may skip any award.'}
+            Your number is on the list. {info.window === 'upcoming' && info.opens ? <>Voting opens {formatFull(info.opens)}.</> : 'Tap a nominee to choose, then review and submit. You may skip any award.'}
           </p>
 
           <div className="awards-list">

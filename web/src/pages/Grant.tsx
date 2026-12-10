@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { api, uploadToStorage } from '../api';
 import Band from '../components/Band';
 import { DinnerHero, ThankYou } from '../components/Dinner';
-import { EVENT, formatDateTime } from '../lib';
+import { PhaseLine } from '../components/Schedule';
+import { EVENT, formatFull } from '../lib';
 import { useToast } from '../Toast';
 import type { GrantApplication, GrantConfig, GrantFile, GrantReference, GrantVideo, MyGrant, RecordKeeping, Registration, YesNo } from '../types';
 
@@ -176,7 +177,7 @@ export default function Grant() {
           <ol className="how">
             <li>Our panel reviews every application and may contact the customers you named.</li>
             <li>The selected businesses are announced at the Dinner &amp; Awards Night on 20 December.</li>
-            <li>{config.editsOpen ? `You can still edit your application until ${editsDeadline ? formatDateTime(editsDeadline) : 'applications close'}. After that it is frozen so the panel reviews one final version.` : 'Your application cannot be edited after submitting, so the panel reviews one final version.'}</li>
+            <li>{config.editsOpen ? `You can still edit your application until ${editsDeadline ? formatFull(editsDeadline) : 'applications close'}. After that it is frozen so the panel reviews one final version.` : 'Your application cannot be edited after submitting, so the panel reviews one final version.'}</li>
           </ol>
           <p className="muted small">Meanwhile, your Vision Board is ready for your own goals for the season ahead.</p>
         </ThankYou>
@@ -193,7 +194,7 @@ export default function Grant() {
           <p>
             {config.window === 'closed'
               ? 'Thank you to everyone who applied. The selected businesses will be announced at the dinner.'
-              : config.opens ? `Applications open ${formatDateTime(config.opens)}.` : 'Please check back soon.'}
+              : config.opens ? `Applications open ${formatFull(config.opens)}.` : 'Please check back soon.'}
           </p>
           <Link to="/events" className="btn">Back to the dinner &amp; awards</Link>
         </section>
@@ -267,13 +268,13 @@ export default function Grant() {
       <DinnerHero compact />
       <h2 className="dinner-h center-text">Business Grant</h2>
       <p className="muted center-text">
-        {open && config.closes ? `Applications close ${formatDateTime(config.closes)}.` : 'Apply to be considered for the church business grant.'}
+        {open && config.closes ? <PhaseLine opens={null} closes={config.closes} opensText="" closesText="Applications close" closedText="Applications are closed" /> : 'Apply to be considered for the church business grant.'}
       </p>
 
       {submitted && !locked && open && config.editsOpen && (
         <p className="notice" role="status">
           <strong>Your application has been submitted{app?.reference ? <> (reference {app.reference})</> : ''}.</strong> You can come back and
-          edit it until <strong>{editsDeadline ? formatDateTime(editsDeadline) : 'applications close'}</strong>: change any answer, add or remove
+          edit it until <strong>{editsDeadline ? formatFull(editsDeadline) : 'applications close'}</strong>: change any answer, add or remove
           references, videos and records, or replace your proposal. After that it is frozen, so the panel reviews one final version. We will
           announce the selected businesses at the dinner.
         </p>
@@ -305,7 +306,7 @@ export default function Grant() {
         </p>
         <h3>How it works</h3>
         <ol className="how">
-          <li><b>Apply</b> {open && config.closes ? <>by <b>{formatDateTime(config.closes)}</b></> : 'before applications close'}. You can save a draft and come back to it.{config.editsOpen ? (editsDeadline ? <> After submitting you can still edit until <b>{formatDateTime(editsDeadline)}</b>.</> : null) : ' Edits to submitted applications have closed, so check everything before you submit.'}</li>
+          <li><b>Apply</b> {open && config.closes ? <>by <b>{formatFull(config.closes)}</b></> : 'before applications close'}. You can save a draft and come back to it.{config.editsOpen ? (editsDeadline ? <> After submitting you can still edit until <b>{formatFull(editsDeadline)}</b>.</> : null) : ' Edits to submitted applications have closed, so check everything before you submit.'}</li>
           <li><b>We review.</b> Our panel reads every application and may contact the customers you name.</li>
           <li><b>Selected businesses are announced</b> at the Dinner &amp; Awards Night on {dinnerDate}.</li>
         </ol>

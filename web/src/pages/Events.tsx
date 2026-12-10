@@ -1,10 +1,11 @@
 import { CalendarDays, ClipboardCheck, HandCoins, MapPin, Phone, Shirt, Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { DinnerHero, Ribbon } from '../components/Dinner';
 import { useJourney } from '../JourneyContext';
-import { EVENT, daysUntil, formatDateTime, money } from '../lib';
+import { PhaseLine } from '../components/Schedule';
+import { EVENT, daysUntil, formatFull, money } from '../lib';
 import type { AwardsInfo, GrantConfig, MyGrant } from '../types';
 
 export default function Events() {
@@ -22,30 +23,18 @@ export default function Events() {
   const days = daysUntil(EVENT.date);
   const dateLabel = new Date(EVENT.date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-  const grantText = !grant
-    ? ''
-    : mine?.status === 'submitted'
-      ? mine.locked || grant.window !== 'open' || !grant.editsOpen
-        ? 'Your application has been received and is under review.'
-        : `Your application has been received. You can still edit it${grant.editsCloses ?? grant.closes ? ` until ${formatDateTime((grant.editsCloses ?? grant.closes)!)}` : ' until applications close'}.`
-      : grant.window === 'closed'
-        ? 'Applications are now closed.'
-        : grant.window === 'upcoming' && grant.opens
-          ? `Applications open ${formatDateTime(grant.opens)}.`
-          : grant.closes
-            ? `Applications close ${formatDateTime(grant.closes)}.`
-            : 'Applications are open.';
+  const grantText: ReactNode = !grant ? '' : mine?.status === 'submitted' ? (
+    mine.locked || grant.window !== 'open' || !grant.editsOpen
+      ? 'Your application has been received and is under review.'
+      : `Your application has been received. You can still edit it${grant.editsCloses ?? grant.closes ? ` until ${formatFull((grant.editsCloses ?? grant.closes)!)}` : ' until applications close'}.`
+  ) : (
+    <PhaseLine opens={grant.opens} closes={grant.closes} opensText="Applications open" closesText="Applications close" closedText="Applications are now closed." />
+  );
   const canApply = grant?.window === 'open' || !!mine;
 
-  const awardsText = !awards
-    ? ''
-    : awards.window === 'closed'
-        ? 'Voting has closed.'
-        : awards.window === 'upcoming' && awards.opens
-          ? `Voting opens ${formatDateTime(awards.opens)}.`
-          : awards.closes
-            ? `Voting closes ${formatDateTime(awards.closes)}.`
-            : 'Voting is open.';
+  const awardsText: ReactNode = !awards ? '' : (
+    <PhaseLine opens={awards.opens} closes={awards.closes} opensText="Voting opens" closesText="Voting closes" closedText="Voting has closed" />
+  );
   const canVote = awards && awards.window !== 'closed';
 
   return (

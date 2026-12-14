@@ -43,7 +43,18 @@ async function numberFrom(ctx: Ctx, raw: unknown): Promise<string> {
 // ------------------------------------------------- public (no account, no sign-in)
 
 export const publicAwards: Handler = async (ctx) =>
-  ok({ categories: AWARDS, window: votingWindow(ctx), opens: ctx.settings.votingOpens, closes: ctx.settings.votingCloses });
+  ok({
+    categories: AWARDS,
+    window: votingWindow(ctx),
+    opens: ctx.settings.votingOpens,
+    closes: ctx.settings.votingCloses,
+    // so the thank-you page can point voters to the business grant while it is open
+    grant: {
+      window: windowState(ctx.settings.grantOpens, ctx.settings.grantCloses, new Date()),
+      opens: ctx.settings.grantOpens,
+      closes: ctx.settings.grantCloses,
+    },
+  });
 
 /** Is this number on the voters' list, and still unused? Reveals nothing else about the number. */
 export const checkNumber: Handler = async (ctx) => {

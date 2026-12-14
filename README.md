@@ -229,9 +229,8 @@ Members apply in the app; administrators review and score.
 `*`, a running count of required answers, and example text in the long answers. On submitting they get a **reference number**
 (e.g. `EVG-7K3QX`, derived from their account id, so nothing extra is stored; admins see it in the list, detail and CSV) and a
 list of what happens next. Number questions accept numbers only (the scoring needs them), so there is an optional note box for
-explaining them in words. **A submitted application stays editable until the edit deadline** (`GRANT_EDITS_CLOSE`, earlier than the application close so
-reviewers are not scoring a moving target; or until an administrator moves it to shortlisted/selected/declined, which locks
-it): answers, references, videos and records can be changed, added or removed;
+explaining them in words. **A submitted application stays editable until applications close** (or until an administrator moves it to
+shortlisted/selected/declined, which locks it; optionally earlier, see `GRANT_EDITS_CLOSE`): answers, references, videos and records can be changed, added or removed;
 the proposal can be replaced; and it must stay complete, so Save changes is disabled while a required answer is missing. They give their business details, years in business, customers, capacity, progress, expansion plans, what the
 grant would be used for, two or more customer references, **a main video** (the owner speaking to camera about the
 business) plus up to four optional extra videos (products, process, location...), a proposal and optional bookkeeping
@@ -255,6 +254,10 @@ and the list can be sorted by reviews, by quick score, or by both combined. Whet
 judgement: applicants are never shown a rule, and reviewers just see a quiet "New" flag on anything under a year.
 **Applicants never see decisions or tiers**: their view always says "submitted".
 
+### After voting
+The thank-you page thanks the voter and, while the grant is open, points them to it (the public awards response carries the grant window
+for this). Signed-in members who have already applied are not shown it.
+
 ### Dates and times
 Every date in the app is shown in West Africa Time (Nigeria, UTC+1) on the 24-hour clock, whatever time zone the viewer's phone
 is in, in full form (e.g. *Monday 14th December 2026, 12:00 WAT*). The voting page has a live countdown and a three-step
@@ -263,14 +266,14 @@ countdown for voting and for the grant.
 
 ### Settings
 The schedule is built into the deploy workflow (West Africa Time): **grant applications close Wednesday 16 December 2026,
-23:59** (extended from Monday 14 December) (applicants who have already submitted can edit until Sunday 13 December, 23:59); **voting opens Monday 14 December, 12:00 (noon) and closes Wednesday 16 December, 12:00 (noon)** (48 hours). To change a date, set
+23:59** (extended from Monday 14 December); applicants can edit a submitted application until then; **voting opens Monday 14 December, 12:00 (noon) and closes Wednesday 16 December, 12:00 (noon)** (48 hours). To change a date, set
 the matching repository variable (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
 
 | Variable | Example | Meaning |
 | --- | --- | --- |
 | `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
 | `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-15T23:59:00+01:00` | Grant application window. Default: open now, closes Wed 16 Dec 23:59. To extend further, set `GRANT_CLOSES` and redeploy. Reviewers can keep scoring after it closes. |
-| `GRANT_EDITS_CLOSE` | `2026-12-13T23:59:00+01:00` | Last moment applicants can edit an application they have already submitted, so the panel reviews a fixed version. Default: Sun 13 Dec 23:59. New applications can still be submitted until `GRANT_CLOSES`. Empty = editable until the close. |
+| `GRANT_EDITS_CLOSE` | `2026-12-13T23:59:00+01:00` | Optional earlier cut-off for editing an application that has already been submitted, so the panel can review a fixed version while new applications still arrive. Default: none, so editing stays open until `GRANT_CLOSES`. New applications can still be submitted until `GRANT_CLOSES`. Empty (the default) = editable until the close. |
 | `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-14T12:00:00+01:00` | Voting window. Default: Mon 14 Dec 12:00 (noon) to Wed 16 Dec 12:00 (noon). |
 | `AUTO_CONFIRM_SIGNUPS` | `false` | Default `true`: new accounts need no emailed code. Set `false` to require the code again. Administrator emails always need it. |
 

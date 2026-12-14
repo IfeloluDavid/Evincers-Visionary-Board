@@ -129,6 +129,8 @@ describe('voting without an account', () => {
     expect(r.status).toBe(200);
     expect(r.json.categories).toHaveLength(5);
     expect(r.json.window).toBe('open');
+    expect(r.json.grant).toMatchObject({ window: 'open' });
+    expect((await call('GET', '/public/awards', { settings: { grantCloses: '2020-01-01T00:00:00Z' } })).json.grant.window).toBe('closed');
     expect(JSON.stringify(r.json)).not.toMatch(/votes|total/i);
   });
 

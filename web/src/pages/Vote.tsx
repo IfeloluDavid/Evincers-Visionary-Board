@@ -1,11 +1,11 @@
-import { Check, ShieldCheck } from 'lucide-react';
+import { Check, HandCoins, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import * as auth from '../auth';
 import { useAuth } from '../AuthContext';
 import { DinnerHero, ThankYou } from '../components/Dinner';
-import { VoteSchedule } from '../components/Schedule';
+import { PhaseLine, VoteSchedule } from '../components/Schedule';
 import { formatFull } from '../lib';
 import type { AwardCategory, AwardsInfo, Nominee } from '../types';
 
@@ -62,6 +62,27 @@ function Review({ categories, choices, onBack, onSubmit, busy }: {
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** After voting: points people to the business grant while it is still open. */
+function GrantPointer({ grant, signedIn }: { grant: NonNullable<AwardsInfo['grant']>; signedIn: boolean }) {
+  return (
+    <section className="d-card grant-pointer" aria-label="Business grant">
+      <div className="band-icon"><HandCoins size={22} aria-hidden /></div>
+      <h2 className="dinner-h">Run a business? Apply for the grant</h2>
+      <p>
+        We are supporting businesses that are ready to grow. Grants come in three tiers: ₦100,000, ₦70,000 and ₦50,000.
+        {!signedIn && ' You will need a free account to apply; it takes about 30 seconds.'}
+      </p>
+      <p className="muted small">
+        <PhaseLine opens={grant.opens} closes={grant.closes} opensText="Applications open" closesText="Applications close" closedText="Applications are closed" />
+      </p>
+      <div className="actions-left">
+        <Link to="/grants" className="btn primary">Apply for the business grant</Link>
+        {signedIn && <Link to="/" className="btn ghost">Go to my Vision Board</Link>}
+      </div>
+    </section>
   );
 }
 
@@ -136,6 +157,11 @@ export default function Vote() {
   const [reviewing, setReviewing] = useState(false);
   const [done, setDone] = useState(false);
   const { session } = useAuth();
+  /** Signed-in members who have already applied do not need the reminder. */
+  const [applied, setApplied] = useState(false);
+  useEffect(() => {
+    if (done && session) api.myGrant().then((g) => setApplied(!!g && g.status !== 'draft')).catch(() => {});
+  }, [done, session]);
 
   useEffect(() => {
     api.publicAwards().then(setInfo).catch((e: Error) => setError(e.message));
@@ -182,6 +208,7 @@ export default function Vote() {
     );
   }
 
+  const showGrant = done && info.grant?.window === 'open' && !applied;
   const chosen = Object.keys(choices).length;
   const step = done ? 3 : phone ? 2 : 1;
   const closed = info.window === 'closed' && !done;
@@ -196,11 +223,13 @@ export default function Vote() {
       {error && <p className="error banner" role="alert">{error}</p>}
 
       {done && (
-        <ThankYou title="Thank you for voting!" auto={!!session}>
-          <p>Your votes have been recorded. The winners will be announced at the Dinner &amp; Awards Night on 20 December.</p>
+        <ThankYou title="Thank you for voting!" auto={!!session && !showGrant}>
+          <p>Your votes have been recorded. Thank you for helping us celebrate excellence among the Evincers.</p>
+          <p>The winners will be announced at the Dinner &amp; Awards Night on Sunday 20th December 2026.</p>
           <p className="muted small">While you are here, why not write down your own vision for the season ahead?</p>
         </ThankYou>
       )}
+      {done && showGrant && info.grant && <GrantPointer grant={info.grant} signedIn={!!session} />}
       {done && !session && <AccountInvite />}
 
       {closed && (

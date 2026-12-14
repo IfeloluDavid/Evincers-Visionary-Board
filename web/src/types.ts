@@ -263,6 +263,8 @@ export interface AwardsInfo {
   window: GrantWindow;
   opens: string | null;
   closes: string | null;
+  /** The business grant's window, so voters can be pointed to it. */
+  grant?: { window: GrantWindow; opens: string | null; closes: string | null };
 }
 
 export interface AdminAwards {

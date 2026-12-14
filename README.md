@@ -257,13 +257,13 @@ judgement: applicants are never shown a rule, and reviewers just see a quiet "Ne
 
 ### Dates and times
 Every date in the app is shown in West Africa Time (Nigeria, UTC+1) on the 24-hour clock, whatever time zone the viewer's phone
-is in, in full form (e.g. *Saturday 12th December 2026, 08:00 WAT*). The voting page has a live countdown and a three-step
+is in, in full form (e.g. *Monday 14th December 2026, 12:00 WAT*). The voting page has a live countdown and a three-step
 timeline (opens, closes, winners announced) that move on by themselves when each moment passes; the Events page shows a one-line
 countdown for voting and for the grant.
 
 ### Settings
 The schedule is built into the deploy workflow (West Africa Time): **grant applications close Monday 14 December 2026,
-23:59** (applicants who have already submitted can edit until Sunday 13 December, 23:59); **voting opens Saturday 12 December, 08:00 and closes Monday 14 December, 08:00** (48 hours). To change a date, set
+23:59** (applicants who have already submitted can edit until Sunday 13 December, 23:59); **voting opens Monday 14 December, 12:00 (noon) and closes Wednesday 16 December, 12:00 (noon)** (48 hours). To change a date, set
 the matching repository variable (Settings -> Secrets and variables -> Actions -> Variables) and deploy:
 
 | Variable | Example | Meaning |
@@ -271,7 +271,7 @@ the matching repository variable (Settings -> Secrets and variables -> Actions -
 | `ADMIN_EMAILS` | `first@example.org,second@example.org` | Who may review and see results. They must sign up in the app and confirm their email. |
 | `GRANT_OPENS` / `GRANT_CLOSES` | `2026-12-15T23:59:00+01:00` | Grant application window. Default: open now, closes Mon 14 Dec 23:59. To extend by a day or two, set `GRANT_CLOSES` and redeploy. Reviewers can keep scoring after it closes. |
 | `GRANT_EDITS_CLOSE` | `2026-12-13T23:59:00+01:00` | Last moment applicants can edit an application they have already submitted, so the panel reviews a fixed version. Default: Sun 13 Dec 23:59. New applications can still be submitted until `GRANT_CLOSES`. Empty = editable until the close. |
-| `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-12T09:00:00+01:00` | Voting window. Default: 12 Dec 08:00 to 14 Dec 08:00. |
+| `VOTING_OPENS` / `VOTING_CLOSES` | `2026-12-14T12:00:00+01:00` | Voting window. Default: Mon 14 Dec 12:00 (noon) to Wed 16 Dec 12:00 (noon). |
 | `AUTO_CONFIRM_SIGNUPS` | `false` | Default `true`: new accounts need no emailed code. Set `false` to require the code again. Administrator emails always need it. |
 
 Local development: `npm run dev:api` serves a fake S3 and the app signs in as anyone; sign in as `admin@example.org` to try

@@ -92,6 +92,20 @@ function requiredProgress(f: Form) {
   return { done: items.filter(Boolean).length, total: items.length };
 }
 
+/**
+ * The grant form asks for business details, not saved personal ones, so it asks the browser and the keyboard not to offer
+ * anything: no autofill of saved profiles, no word predictions or corrections, and password managers keep out.
+ * (Only this form: the sign-in and sign-up pages keep normal autofill for saved logins.)
+ */
+const PRIVATE = {
+  autoComplete: 'chrome-off',
+  autoCorrect: 'off',
+  spellCheck: false,
+  'data-lpignore': 'true',
+  'data-1p-ignore': 'true',
+  'data-form-type': 'other',
+} as const;
+
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg';
 
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
@@ -320,40 +334,40 @@ export default function Grant() {
         </p>
       </section>
 
-      <form className="stack-lg" onSubmit={(e: FormEvent) => { e.preventDefault(); void save(true); }}>
+      <form className="stack-lg" autoComplete="off" onSubmit={(e: FormEvent) => { e.preventDefault(); void save(true); }}>
         <fieldset className="grant-set" disabled={readOnly}>
           <section className="card-plain">
             <Band icon={Building2} title="About your business" hint="The basics" />
             <div className="row">
-              <Field required label="Business name"><input value={form.businessName} maxLength={120} onChange={(e) => set('businessName', e.target.value)} /></Field>
-              <Field label="Sector" hint="(e.g. catering, fashion, farming)"><input value={form.sector} maxLength={80} onChange={(e) => set('sector', e.target.value)} /></Field>
+              <Field required label="Business name"><input {...PRIVATE} value={form.businessName} maxLength={120} onChange={(e) => set('businessName', e.target.value)} /></Field>
+              <Field label="Sector" hint="(e.g. catering, fashion, farming)"><input {...PRIVATE} value={form.sector} maxLength={80} onChange={(e) => set('sector', e.target.value)} /></Field>
             </div>
             <div className="row">
-              <Field label="Where are you based?"><input value={form.location} maxLength={120} onChange={(e) => set('location', e.target.value)} /></Field>
-              <Field required label="Phone number"><input type="tel" value={form.phone} maxLength={30} onChange={(e) => set('phone', e.target.value)} /></Field>
+              <Field label="Where are you based?"><input {...PRIVATE} value={form.location} maxLength={120} onChange={(e) => set('location', e.target.value)} /></Field>
+              <Field required label="Phone number"><input {...PRIVATE} type="tel" value={form.phone} maxLength={30} onChange={(e) => set('phone', e.target.value)} /></Field>
             </div>
-            <Field required label="What does your business do?"><textarea rows={4} maxLength={2000} placeholder="e.g. We bake and deliver cakes, small chops and pastries for birthdays, weddings and office events." value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
+            <Field required label="What does your business do?"><textarea {...PRIVATE} rows={4} maxLength={2000} placeholder="e.g. We bake and deliver cakes, small chops and pastries for birthdays, weddings and office events." value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
             <Band icon={BarChart3} title="Your track record" hint="How long, and how many customers?" />
             <div className="row">
               <Field required label="Years in this business">
-                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 2 (or 0.5 for six months)" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 2 (or 0.5 for six months)" value={form.yearsInBusiness} onChange={(e) => set('yearsInBusiness', e.target.value)} />
               </Field>
               <Field required label="Current number of customers">
-                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 60" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 60" value={form.customerCount} onChange={(e) => set('customerCount', e.target.value)} />
               </Field>
             </div>
             <Field label="Who are your customers?" hint="(optional, one or two sentences)">
-              <textarea rows={3} maxLength={1000} placeholder="e.g. Mostly working women in Ibadan who buy ready-to-wear outfits for work and church. About 30 of them order every month." value={form.customerNotes} onChange={(e) => set('customerNotes', e.target.value)} />
+              <textarea {...PRIVATE} rows={3} maxLength={1000} placeholder="e.g. Mostly working women in Ibadan who buy ready-to-wear outfits for work and church. About 30 of them order every month." value={form.customerNotes} onChange={(e) => set('customerNotes', e.target.value)} />
             </Field>
             <div className="row">
               <Field label="People working in the business" hint="(including you)">
-                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 4" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 4" value={form.teamSize} onChange={(e) => set('teamSize', e.target.value)} />
               </Field>
               <Field label="Customers who come back" hint="(out of every 100, about how many?)">
-                <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.repeatCustomerPct} onChange={(e) => set('repeatCustomerPct', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.repeatCustomerPct} onChange={(e) => set('repeatCustomerPct', e.target.value)} />
               </Field>
             </div>
           </section>
@@ -362,22 +376,22 @@ export default function Grant() {
             <Band icon={Calculator} title="Your numbers" hint="Numbers only here, estimates are fine. Use the note box to explain" />
             <div className="row">
               <Field required label="Average sales per month" hint="(₦)">
-                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 250000" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 250000" value={form.monthlySales} onChange={(e) => set('monthlySales', e.target.value)} />
               </Field>
               <Field required label="Change in monthly sales over the last 12 months" hint="(%, e.g. 25 if they grew by a quarter; use a minus if they fell)">
-                <input type="number" min={-100} step="any" inputMode="decimal" placeholder="%" value={form.salesGrowthPct} onChange={(e) => set('salesGrowthPct', e.target.value)} />
+                <input {...PRIVATE} type="number" min={-100} step="any" inputMode="decimal" placeholder="%" value={form.salesGrowthPct} onChange={(e) => set('salesGrowthPct', e.target.value)} />
               </Field>
             </div>
             <div className="row">
               <Field label="How much of your capacity is in use today?" hint="(%, 100 means you cannot take on more work without growing)">
-                <input type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.capacityUsedPct} onChange={(e) => set('capacityUsedPct', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} max={100} step="any" inputMode="decimal" placeholder="%" value={form.capacityUsedPct} onChange={(e) => set('capacityUsedPct', e.target.value)} />
               </Field>
               <Field label="New jobs you could create within a year if funded">
-                <input type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 3" value={form.newJobs} onChange={(e) => set('newJobs', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step={1} inputMode="numeric" placeholder="e.g. 3" value={form.newJobs} onChange={(e) => set('newJobs', e.target.value)} />
               </Field>
             </div>
             <Field label="Want to explain any of your numbers?" hint="(optional: write in words here)">
-              <textarea rows={3} maxLength={1500} placeholder="e.g. The 3 new jobs would be a second tailor, a sales assistant and a delivery rider. Sales dipped last year because fabric prices went up." value={form.numbersNotes} onChange={(e) => set('numbersNotes', e.target.value)} />
+              <textarea {...PRIVATE} rows={3} maxLength={1500} placeholder="e.g. The 3 new jobs would be a second tailor, a sales assistant and a delivery rider. Sales dipped last year because fabric prices went up." value={form.numbersNotes} onChange={(e) => set('numbersNotes', e.target.value)} />
             </Field>
             <Choice<RecordKeeping>
               required legend="How do you keep your business records?"
@@ -408,7 +422,7 @@ export default function Grant() {
                 options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
               />
               <Field label="Could you put some of your own money in alongside the grant?" hint="(₦, optional; 0 if not)">
-                <input type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 50000" value={form.ownContribution} onChange={(e) => set('ownContribution', e.target.value)} />
+                <input {...PRIVATE} type="number" min={0} step="any" inputMode="decimal" placeholder="e.g. 50000" value={form.ownContribution} onChange={(e) => set('ownContribution', e.target.value)} />
               </Field>
             </div>
           </section>
@@ -416,24 +430,24 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={Rocket} title="Capacity, progress & expansion" hint="Show us what you can do" />
             <Field required label="Display your capacity" hint="(what can the business deliver today? equipment, team, output)">
-              <textarea rows={4} maxLength={2000} placeholder="e.g. Two ovens, one mixer and a team of three. We can make about 40 cakes a week and deliver within Ibadan." value={form.capacity} onChange={(e) => set('capacity', e.target.value)} />
+              <textarea {...PRIVATE} rows={4} maxLength={2000} placeholder="e.g. Two ovens, one mixer and a team of three. We can make about 40 cakes a week and deliver within Ibadan." value={form.capacity} onChange={(e) => set('capacity', e.target.value)} />
             </Field>
             <Field required label="Progress in the current business" hint="(what has changed in the last 12 months?)">
-              <textarea rows={4} maxLength={2000} placeholder="e.g. We moved from a home kitchen to a rented shop, doubled our orders and now take weekly corporate orders." value={form.progress} onChange={(e) => set('progress', e.target.value)} />
+              <textarea {...PRIVATE} rows={4} maxLength={2000} placeholder="e.g. We moved from a home kitchen to a rented shop, doubled our orders and now take weekly corporate orders." value={form.progress} onChange={(e) => set('progress', e.target.value)} />
             </Field>
             <Field required label="Expansion plans" hint="(where will the business go next?)">
-              <textarea rows={4} maxLength={2000} placeholder="e.g. Open a second outlet, buy a delivery bike and start selling through Instagram and WhatsApp." value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
+              <textarea {...PRIVATE} rows={4} maxLength={2000} placeholder="e.g. Open a second outlet, buy a delivery bike and start selling through Instagram and WhatsApp." value={form.expansion} onChange={(e) => set('expansion', e.target.value)} />
             </Field>
-            <Field required label="What would the grant be used for?"><textarea rows={3} maxLength={1500} placeholder="e.g. A bigger oven (₦X), packaging (₦Y) and ingredients for the first three months (₦Z)." value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
+            <Field required label="What would the grant be used for?"><textarea {...PRIVATE} rows={3} maxLength={1500} placeholder="e.g. A bigger oven (₦X), packaging (₦Y) and ingredients for the first three months (₦Z)." value={form.fundUse} onChange={(e) => set('fundUse', e.target.value)} /></Field>
           </section>
 
           <section className="card-plain">
             <Band icon={Phone} title="Customer references" hint="At least two we can contact" />
             {form.references.map((r, i) => (
               <div key={i} className="ref-row">
-                <Field label={i === 0 ? 'Name' : ' '}><input aria-label={`Reference ${i + 1} name`} placeholder={`Customer ${i + 1}`} value={r.name} maxLength={80} onChange={(e) => setRef(i, 'name', e.target.value)} /></Field>
-                <Field label={i === 0 ? 'Phone or email' : ' '}><input aria-label={`Reference ${i + 1} contact`} value={r.contact} maxLength={80} onChange={(e) => setRef(i, 'contact', e.target.value)} /></Field>
-                <Field label={i === 0 ? 'Their relationship to you' : ' '}><input aria-label={`Reference ${i + 1} relationship`} placeholder="e.g. regular customer" value={r.relationship} maxLength={80} onChange={(e) => setRef(i, 'relationship', e.target.value)} /></Field>
+                <Field label={i === 0 ? 'Name' : ' '}><input {...PRIVATE} aria-label={`Reference ${i + 1} name`} placeholder={`Customer ${i + 1}`} value={r.name} maxLength={80} onChange={(e) => setRef(i, 'name', e.target.value)} /></Field>
+                <Field label={i === 0 ? 'Phone or email' : ' '}><input {...PRIVATE} aria-label={`Reference ${i + 1} contact`} value={r.contact} maxLength={80} onChange={(e) => setRef(i, 'contact', e.target.value)} /></Field>
+                <Field label={i === 0 ? 'Their relationship to you' : ' '}><input {...PRIVATE} aria-label={`Reference ${i + 1} relationship`} placeholder="e.g. regular customer" value={r.relationship} maxLength={80} onChange={(e) => setRef(i, 'relationship', e.target.value)} /></Field>
               </div>
             ))}
             <p className="muted small">With your permission, we may contact these customers to ask about your progress and delivery.</p>
@@ -442,7 +456,7 @@ export default function Grant() {
           <section className="card-plain">
             <Band icon={Video} title="Your story in video" hint="Let us meet you and your business" />
             <Field required label="Your main video" hint="(record yourself speaking to the camera and tell us your business story)">
-              <input type="url" placeholder="https://…" value={form.videoUrl} maxLength={500} onChange={(e) => set('videoUrl', e.target.value)} />
+              <input {...PRIVATE} type="url" placeholder="https://…" value={form.videoUrl} maxLength={500} onChange={(e) => set('videoUrl', e.target.value)} />
             </Field>
             <p className="muted small">
               Share a link (YouTube, Google Drive, Instagram, etc.) and make sure anyone with the link can view it.
@@ -456,8 +470,8 @@ export default function Grant() {
               </p>
               {form.moreVideos.map((v, i) => (
                 <div key={i} className="video-row">
-                  <input aria-label={`Extra video ${i + 1} link`} type="url" placeholder="https://…" value={v.url} maxLength={500} onChange={(e) => setVideo(i, 'url', e.target.value)} />
-                  <input aria-label={`Extra video ${i + 1} description`} placeholder="What does it show? (e.g. our products)" value={v.label} maxLength={60} onChange={(e) => setVideo(i, 'label', e.target.value)} />
+                  <input {...PRIVATE} aria-label={`Extra video ${i + 1} link`} type="url" placeholder="https://…" value={v.url} maxLength={500} onChange={(e) => setVideo(i, 'url', e.target.value)} />
+                  <input {...PRIVATE} aria-label={`Extra video ${i + 1} description`} placeholder="What does it show? (e.g. our products)" value={v.label} maxLength={60} onChange={(e) => setVideo(i, 'label', e.target.value)} />
                   <button type="button" className="icon" aria-label={`Remove extra video ${i + 1}`} onClick={() => set('moreVideos', form.moreVideos.filter((_, j) => j !== i))}><X size={16} aria-hidden /></button>
                 </div>
               ))}

@@ -1,4 +1,4 @@
-import type { Ballot, BallotResult, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
+import type { Ballot, BallotResult, CheckInResult, Guest, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
 
 /**
  * Persistence boundary. The Lambda uses the DynamoDB implementation
@@ -47,6 +47,17 @@ export interface Store {
   /** Failed-guess counters for the public endpoints (per hashed IP, per time window). */
   countAttempts(key: string, windowId: number): Promise<number>;
   addAttempt(key: string, windowId: number): Promise<void>;
+
+  // ---- dinner tickets and door check-in
+  /** Stores the guest (new, or replacing the same code). */
+  putGuest(guest: Guest): Promise<void>;
+  getGuest(code: string): Promise<Guest | null>;
+  listGuests(): Promise<Guest[]>;
+  deleteGuest(code: string): Promise<void>;
+  /** Admits the guest if they have not been admitted yet. Atomic: when two scanners race, exactly one gets 'ok'. */
+  checkInGuest(code: string, at: string, by: string, gate: string): Promise<CheckInResult>;
+  /** Clears a check-in (a mistaken scan). Returns false if they were not checked in. */
+  undoCheckIn(code: string): Promise<boolean>;
 
   /** Visions with visibility === 'church', newest activity first. */
   listShared(limit: number): Promise<Vision[]>;

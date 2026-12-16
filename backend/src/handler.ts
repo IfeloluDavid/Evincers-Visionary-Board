@@ -17,6 +17,7 @@ import type { Store } from './store.js';
 import { LIMITS, type Gratitude, type PublicVision, type Step, type Vision } from './types.js';
 import { verseForDay } from './verses.js';
 import { adminAwards, adminDeleteVoter, adminImportVoters, adminListVoters, adminVoterAction, castVotes, checkNumber, publicAwards } from './voting.js';
+import { adminAddGuest, adminCheckIn, adminDeleteGuest, adminImportGuests, adminListGuests, adminUpdateGuest, findTickets, publicTicket } from './guests.js';
 
 export { newId };
 
@@ -279,6 +280,12 @@ const routes: Array<[method: string, pattern: string, handler: Handler]> = [
   ['POST', '/admin/voters', adminImportVoters],
   ['PATCH', '/admin/voters/:phone', adminVoterAction],
   ['DELETE', '/admin/voters/:phone', adminDeleteVoter],
+  ['GET', '/admin/guests', adminListGuests],
+  ['POST', '/admin/guests', adminAddGuest],
+  ['POST', '/admin/guests/import', adminImportGuests],
+  ['PATCH', '/admin/guests/:code', adminUpdateGuest],
+  ['DELETE', '/admin/guests/:code', adminDeleteGuest],
+  ['POST', '/admin/checkin', adminCheckIn],
 ];
 
 /**
@@ -289,6 +296,8 @@ const publicRoutes: Array<[method: string, pattern: string, handler: Handler]> =
   ['GET', '/public/awards', publicAwards],
   ['POST', '/public/awards/check', checkNumber],
   ['POST', '/public/awards/vote', castVotes],
+  ['POST', '/public/tickets/find', findTickets],
+  ['GET', '/public/tickets/:code', publicTicket],
 ];
 
 function match(pattern: string, path: string): Record<string, string> | null {

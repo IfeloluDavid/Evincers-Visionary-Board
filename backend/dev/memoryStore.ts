@@ -1,5 +1,5 @@
 import type { Store } from '../src/store.js';
-import type { Ballot, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from '../src/types.js';
+import type { Ballot, Guest, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from '../src/types.js';
 
 export function createMemoryStore(): Store {
   const visions = new Map<string, Vision>(); // `${userId}|${id}`
@@ -7,6 +7,7 @@ export function createMemoryStore(): Store {
   const profiles = new Map<string, Profile>();
   const voters = new Map<string, Voter>(); // by canonical phone
   const ballots = new Map<string, Ballot>(); // by voterKey
+  const guests = new Map<string, Guest>(); // by code
   const attempts = new Map<string, number>(); // `${key}|${windowId}`
   const grants = new Map<string, GrantApplication>();
   const grantReviews = new Map<string, GrantReview>(); // `${applicantId}|${reviewerId}`
@@ -114,6 +115,36 @@ export function createMemoryStore(): Store {
       if (!v?.votedAt) return false;
       ballots.delete(voterKey);
       delete v.votedAt;
+      return true;
+    },
+    async putGuest(g) {
+      guests.set(g.code, structuredClone(g));
+    },
+    async getGuest(code) {
+      const g = guests.get(code);
+      return g ? { ...g } : null;
+    },
+    async listGuests() {
+      return [...guests.values()].map((g) => ({ ...g })).sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.name.localeCompare(b.name));
+    },
+    async deleteGuest(code) {
+      guests.delete(code);
+    },
+    async checkInGuest(code, at, by, gate) {
+      const g = guests.get(code);
+      if (!g) return 'unknown';
+      if (g.checkedInAt) return 'already';
+      g.checkedInAt = at;
+      g.checkedInBy = by;
+      g.checkedInGate = gate;
+      return 'ok';
+    },
+    async undoCheckIn(code) {
+      const g = guests.get(code);
+      if (!g?.checkedInAt) return false;
+      delete g.checkedInAt;
+      delete g.checkedInBy;
+      delete g.checkedInGate;
       return true;
     },
     async countAttempts(key, windowId) {

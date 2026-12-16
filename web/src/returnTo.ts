@@ -31,7 +31,7 @@ export function clearReturnTo(): void {
 }
 
 /** Pages that wear the Dinner & Awards look (black and gold). */
-export const DINNER_PATHS = /^\/(events|vote|grants)(\/|$)/;
+export const DINNER_PATHS = /^\/(events|vote|grants|ticket)(\/|$)/;
 
 /** Everything that belongs to the event, including the administrators' screens: it gets the event's name and menu. */
-export const EVENT_AREA = /^\/(events|vote|grants|admin)(\/|$)/;
+export const EVENT_AREA = /^\/(events|vote|grants|ticket|admin)(\/|$)/;

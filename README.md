@@ -254,6 +254,16 @@ and the list can be sorted by reviews, by quick score, or by both combined. Whet
 judgement: applicants are never shown a rule, and reviewers just see a quiet "New" flag on anything under a year.
 **Applicants never see decisions or tiers**: their view always says "submitted".
 
+### QR tickets and door check-in
+
+Every guest gets a private ticket page with a QR code; the door scans it and answers allow or refuse.
+
+- **Guests & tickets** (`/admin/guests`, administrators): add guests one by one or paste a list (`Ada Okafor, 0901 234 5678, VIP, paid, table 4, seat 2`, any order; pasting twice never duplicates). Ticket type is Regular (₦10,000) or VIP (₦15,000). **Payment is recorded by an administrator** after seeing the receipt (receipts go to the enquiry numbers); there is no automatic payment integration. Table and seat are optional text.
+- **The guest's ticket** (`/ticket/<code>`, no sign-in): shows name, tier, table, seat and the QR code once the ticket is marked paid; until then it says payment is not confirmed and shows no QR or seat. "Lost your ticket?" (`/ticket`) finds it again from the phone number it was booked with (rate-limited like voting). The code in the QR is 12 random characters (about 59 bits), not derived from the name or number, and viewing a ticket never checks anyone in. A **WhatsApp** button on each paid guest opens a ready message with their link.
+- **Door check-in** (`/admin/checkin`, administrators): scans with the phone camera (jsQR; works on iPhone and Android, needs HTTPS and camera permission), or from a photo/screenshot, or by searching name/number/code. Result: green **Welcome in** (name, tier, table, seat), amber **Already checked in** (with the time), red **Not paid**, **Not a VIP ticket** or **Ticket not recognised**. *Main entrance* admits and marks the guest; *VIP area* only verifies (Regular tickets are refused) and marks nothing. A volunteer can take payment on the spot (**mark paid & admit**). The decision is made on the server, and admitting is one atomic conditional write, so two phones scanning the same ticket at once cannot both admit it. An administrator can undo a mistaken check-in.
+- Door volunteers need an administrator account (an address in `ADMIN_EMAILS`, which signs in with an emailed code). The guest list holds phone numbers: **do not commit it to this public repository**; it lives only in DynamoDB.
+- Not included: automatic payment (e.g. Paystack), printed badges, offline scanning (the scanner needs a data connection).
+
 ### After voting
 The thank-you page thanks the voter and, while the grant is open, points them to it (the public awards response carries the grant window
 for this). Signed-in members who have already applied are not shown it.

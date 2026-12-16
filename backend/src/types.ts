@@ -212,3 +212,32 @@ export interface Ballot {
 }
 
 export type BallotResult = 'ok' | 'unknown' | 'already-voted';
+
+// ------------------------------------------------------------------------ dinner tickets and door check-in
+
+export type TicketType = 'regular' | 'vip';
+
+/**
+ * One guest of the dinner. `code` is the secret in their QR code (unguessable), so anyone holding the code holds the
+ * ticket; it is never derived from the name or phone number.
+ */
+export interface Guest {
+  code: string;
+  name: string;
+  /** Canonical +234... form. Used to look a ticket up again ("lost your ticket?"), never required. */
+  phone?: string;
+  ticket: TicketType;
+  /** Recorded by an administrator after the payment is confirmed. An unpaid ticket is never admitted. */
+  paid: boolean;
+  paidAt?: string;
+  table?: string;
+  seat?: string;
+  notes?: string;
+  addedAt: string;
+  /** Set once, atomically, by the first scan that admits the guest. */
+  checkedInAt?: string;
+  checkedInBy?: string;
+  checkedInGate?: string;
+}
+
+export type CheckInResult = 'ok' | 'already' | 'unknown';

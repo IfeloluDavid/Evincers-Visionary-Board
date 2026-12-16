@@ -19,7 +19,7 @@ function requireConfigured(ctx: Ctx): void {
 const windowId = () => Math.floor(Date.now() / (ATTEMPT_WINDOW_MINUTES * 60_000));
 const callerKey = (ctx: Ctx) => hmac(ctx.settings.voteSecret, `ip:${ctx.ip || 'unknown'}`);
 
-async function guard(ctx: Ctx): Promise<void> {
+export async function guard(ctx: Ctx): Promise<void> {
   requireConfigured(ctx);
   if ((await ctx.store.countAttempts(callerKey(ctx), windowId())) >= MAX_FAILED_ATTEMPTS) {
     throw new ApiError(429, 'Too many wrong attempts. Please wait a few minutes and try again.');
@@ -27,7 +27,7 @@ async function guard(ctx: Ctx): Promise<void> {
 }
 
 /** Records a failed guess, then fails the request. */
-async function fail(ctx: Ctx, status: number, message: string): Promise<never> {
+export async function fail(ctx: Ctx, status: number, message: string): Promise<never> {
   await ctx.store.addAttempt(callerKey(ctx), windowId());
   throw new ApiError(status, message);
 }

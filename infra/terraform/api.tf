@@ -131,6 +131,12 @@ locals {
     "POST /admin/voters",
     "PATCH /admin/voters/{phone}",
     "DELETE /admin/voters/{phone}",
+    "GET /admin/guests",
+    "POST /admin/guests",
+    "POST /admin/guests/import",
+    "PATCH /admin/guests/{code}",
+    "DELETE /admin/guests/{code}",
+    "POST /admin/checkin",
   ]
 }
 
@@ -184,6 +190,8 @@ locals {
     "GET /public/awards",
     "POST /public/awards/check",
     "POST /public/awards/vote",
+    "POST /public/tickets/find",
+    "GET /public/tickets/{code}",
   ]
 }
 

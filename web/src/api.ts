@@ -1,7 +1,7 @@
 import { getIdToken, signOut } from './auth';
 import { config } from './config';
 import type {
-  AdminAwards, AdminGrantDetail, AdminGrantRow, AwardsInfo, GrantTier, VoterRow, GrantConfig, GrantCriterion, GrantReview, GrantStatus, Gratitude, Journey, Me,
+  AdminAwards, AdminGrantDetail, DoorGate, DoorResult, GuestInput, GuestRow, GuestStats, TicketView, TicketType, AdminGrantRow, AwardsInfo, GrantTier, VoterRow, GrantConfig, GrantCriterion, GrantReview, GrantStatus, Gratitude, Journey, Me,
   MyGrant, PublicVision, Reminders, Step, StepInput, UpcomingStep, UploadTicket, Vision, VisionInput,
 } from './types';
 
@@ -112,6 +112,19 @@ export const api = {
   voterAction: (phone: string, action: 'void') =>
     request<unknown>('PATCH', `/admin/voters/${encodeURIComponent(phone)}`, { action }),
   deleteVoter: (phone: string) => request<void>('DELETE', `/admin/voters/${encodeURIComponent(phone)}`),
+
+  // dinner tickets: a guest's own ticket needs no sign-in; the guest list and the door are for administrators
+  ticket: (code: string) => publicRequest<{ ticket: TicketView }>('GET', `/public/tickets/${encodeURIComponent(code)}`).then((r) => r.ticket),
+  findTickets: (phone: string) =>
+    publicRequest<{ tickets: { code: string; name: string; ticket: TicketType; paid: boolean }[] }>('POST', '/public/tickets/find', { phone }).then((r) => r.tickets),
+  adminGuests: () => request<{ guests: GuestRow[]; stats: GuestStats }>('GET', '/admin/guests'),
+  addGuest: (input: GuestInput) => request<{ guest: GuestRow }>('POST', '/admin/guests', input).then((r) => r.guest),
+  importGuests: (text: string) =>
+    request<{ added: number; alreadyOnList: number; invalid: string[]; invalidCount: number }>('POST', '/admin/guests/import', { text }),
+  updateGuest: (code: string, input: GuestInput) =>
+    request<{ guest: GuestRow }>('PATCH', `/admin/guests/${encodeURIComponent(code)}`, input).then((r) => r.guest),
+  deleteGuest: (code: string) => request<void>('DELETE', `/admin/guests/${encodeURIComponent(code)}`),
+  checkIn: (code: string, gate: DoorGate, markPaid = false) => request<DoorResult>('POST', '/admin/checkin', { code, gate, markPaid }),
 };
 
 /** Sends the file straight to private storage using the signed form from the API, reporting progress as it goes. */

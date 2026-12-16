@@ -76,10 +76,12 @@ export default function Events() {
           <section className="d-card">
             <div className="band-icon"><ClipboardCheck size={22} aria-hidden /></div>
             <h2 className="dinner-h">Administrators</h2>
-            <p>Review and score grant applications, and manage the voters&rsquo; list and results.</p>
+            <p>Review and score grant applications, and manage the voters&rsquo; list and results, issue QR tickets and check guests in at the door.</p>
             <div className="actions-left">
               <Link to="/admin/grants" className="btn">Grant applications</Link>
               <Link to="/admin/awards" className="btn">Awards &amp; voters</Link>
+              <Link to="/admin/guests" className="btn">Guests &amp; tickets</Link>
+              <Link to="/admin/checkin" className="btn">Door check-in</Link>
             </div>
           </section>
         )}

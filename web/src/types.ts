@@ -279,3 +279,62 @@ export interface VoterRow {
   status: 'not-voted' | 'voted';
   votedAt: string | null;
 }
+
+// ---- dinner tickets and door check-in
+export type TicketType = 'regular' | 'vip';
+
+/** What a guest sees on their own ticket page (no sign-in). Table and seat are null until payment is confirmed. */
+export interface TicketView {
+  code: string;
+  name: string;
+  ticket: TicketType;
+  paid: boolean;
+  table: string | null;
+  seat: string | null;
+  checkedIn: boolean;
+}
+
+export interface GuestRow {
+  code: string;
+  name: string;
+  phone: string | null;
+  ticket: TicketType;
+  paid: boolean;
+  paidAt: string | null;
+  table: string | null;
+  seat: string | null;
+  notes: string | null;
+  addedAt: string;
+  checkedInAt: string | null;
+  checkedInBy: string | null;
+  checkedInGate: string | null;
+}
+
+export interface GuestStats {
+  total: number;
+  paid: number;
+  unpaid: number;
+  vip: number;
+  regular: number;
+  paidVip: number;
+  paidRegular: number;
+  checkedIn: number;
+}
+
+export type DoorGate = 'main' | 'vip';
+export type DoorResultKind = 'allowed' | 'already' | 'unpaid' | 'not-vip' | 'unknown';
+export interface DoorResult {
+  result: DoorResultKind;
+  guest?: Pick<GuestRow, 'code' | 'name' | 'ticket' | 'paid' | 'table' | 'seat' | 'notes' | 'checkedInAt' | 'checkedInGate'>;
+}
+
+export interface GuestInput {
+  name?: string;
+  phone?: string;
+  ticket?: TicketType;
+  paid?: boolean;
+  table?: string;
+  seat?: string;
+  notes?: string;
+  checkedIn?: false;
+}

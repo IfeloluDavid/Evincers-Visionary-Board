@@ -14,6 +14,9 @@ import Grant from './pages/Grant';
 import Gratitude from './pages/Gratitude';
 import Journey from './pages/Journey';
 import Vote from './pages/Vote';
+import Ticket, { FindTicket } from './pages/Ticket';
+import AdminGuests from './pages/AdminGuests';
+import CheckIn from './pages/CheckIn';
 import Postcard from './pages/Postcard';
 import Settings from './pages/Settings';
 import VisionPage from './pages/VisionPage';
@@ -160,6 +163,8 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthPage />} />
             <Route path="/vote" element={<PublicFrame><Vote /></PublicFrame>} />
+            <Route path="/ticket" element={<PublicFrame><FindTicket /></PublicFrame>} />
+            <Route path="/ticket/:code" element={<PublicFrame><Ticket /></PublicFrame>} />
             <Route element={<Shell />}>
               <Route index element={<Board />} />
               <Route path="vision/:id" element={<VisionPage />} />
@@ -169,6 +174,8 @@ export default function App() {
               <Route path="events" element={<Events />} />
               <Route path="grants" element={<Grant />} />
               <Route path="admin/awards" element={<AdminAwards />} />
+              <Route path="admin/guests" element={<AdminGuests />} />
+              <Route path="admin/checkin" element={<CheckIn />} />
               <Route path="admin/grants" element={<AdminGrants />} />
               <Route path="admin/grants/:userId" element={<AdminGrantDetailPage />} />
               <Route path="postcard" element={<Postcard />} />

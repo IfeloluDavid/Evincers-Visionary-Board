@@ -10,7 +10,7 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { Store } from './store.js';
-import type { Ballot, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
+import type { Ballot, Guest, GrantApplication, GrantReview, Gratitude, Profile, Step, Vision, Voter } from './types.js';
 
 /**
  * Single-table design
@@ -23,6 +23,7 @@ import type { Ballot, GrantApplication, GrantReview, Gratitude, Profile, Step, V
  *   USER#<id>     GRANT                      Business grant application (one per member)
  *   USER#<id>     GRANTREVIEW#<reviewerId>   A reviewer's scores for that application
  *   VOTERS        PHONE#<+234...>            Voters' list entry: the church group chat's numbers
+ *   GUESTS        CODE#<code>                A dinner guest and their QR ticket (small list, so one partition is fine)
  *   BALLOT#<hash> BALLOT                     An anonymous awards ballot (hash = keyed hash of the phone number)
  *   RATE#<hash>   W#<window>                 Failed-guess counter for the public voting endpoints (expires by itself)
  *
@@ -42,6 +43,8 @@ const PROFILE_SK = 'PROFILE';
 const GRANT_SK = 'GRANT';
 const VOTERS_PK = 'VOTERS';
 const voterSk = (phone: string) => `PHONE#${phone}`;
+const GUESTS_PK = 'GUESTS';
+const guestSk = (code: string) => `CODE#${code}`;
 const BALLOT_SK = 'BALLOT';
 const ballotPk = (voterKey: string) => `BALLOT#${voterKey}`;
 const RATE_TTL_SECONDS = 24 * 60 * 60;
@@ -351,6 +354,62 @@ export function createDynamoStore(tableName: string, client?: DynamoDBDocumentCl
         }),
       );
       return true;
+    },
+
+    // ---------------------------------------------------------------- dinner tickets and door check-in
+
+    async putGuest(guest) {
+      await doc.send(new PutCommand({ TableName: tableName, Item: { ...guest, PK: GUESTS_PK, SK: guestSk(guest.code), entity: 'GUEST' } }));
+    },
+
+    async getGuest(code) {
+      const item = await getItem(GUESTS_PK, guestSk(code));
+      return item ? strip<Guest>(item) : null;
+    },
+
+    async listGuests() {
+      const items = await queryPartition(GUESTS_PK, 'CODE#');
+      return items.map((i) => strip<Guest>(i)).sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.name.localeCompare(b.name));
+    },
+
+    async deleteGuest(code) {
+      await doc.send(new DeleteCommand({ TableName: tableName, Key: { PK: GUESTS_PK, SK: guestSk(code) } }));
+    },
+
+    async checkInGuest(code, at, by, gate) {
+      try {
+        await doc.send(
+          new UpdateCommand({
+            TableName: tableName,
+            Key: { PK: GUESTS_PK, SK: guestSk(code) },
+            // Only the first scan wins; a second scanner racing it gets ConditionalCheckFailed.
+            UpdateExpression: 'SET checkedInAt = :t, checkedInBy = :b, checkedInGate = :g',
+            ConditionExpression: 'attribute_exists(PK) AND attribute_not_exists(checkedInAt)',
+            ExpressionAttributeValues: { ':t': at, ':b': by, ':g': gate },
+          }),
+        );
+        return 'ok';
+      } catch (err) {
+        if (errName(err) !== 'ConditionalCheckFailedException') throw err;
+        return (await getItem(GUESTS_PK, guestSk(code))) ? 'already' : 'unknown';
+      }
+    },
+
+    async undoCheckIn(code) {
+      try {
+        await doc.send(
+          new UpdateCommand({
+            TableName: tableName,
+            Key: { PK: GUESTS_PK, SK: guestSk(code) },
+            UpdateExpression: 'REMOVE checkedInAt, checkedInBy, checkedInGate',
+            ConditionExpression: 'attribute_exists(checkedInAt)',
+          }),
+        );
+        return true;
+      } catch (err) {
+        if (errName(err) !== 'ConditionalCheckFailedException') throw err;
+        return false;
+      }
     },
 
     async countAttempts(key, windowId) {
